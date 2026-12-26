@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% from '_risk.html' import badge %}
+{% set page = 'actions' %}
+{% block title %}Actions{% endblock %}
+{% block content %}
+<section>
+    <h1>Open actions</h1>
+    {% if actions %}
+    {% set late = actions|selectattr('overdue')|list|length %}
+    <p class="lede">{{ actions|length }} open{% if late %}, <b class="late">{{ late }} overdue</b>{% endif %}.</p>
+    <div class="scroll" tabindex="0" role="group" aria-label="Open actions">
+    <table class="log stacked">
+        <thead><tr><th scope="col">Action</th><th scope="col">Due</th><th scope="col">Incident</th></tr></thead>
+        <tbody>
+        {% for a in actions %}
+        <tr><th scope="row">{{ a.task }}<span>{{ a.owner }}</span></th><td>{{ a.due }}{% if a.overdue %} <b class="late">Overdue</b>{% endif %}</td>
+            <td><a href="{{ url_for('incidents.incident', number=a.number) }}">Incident {{ a.number }}</a> {{ badge(risk, a.risk) }}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}<p class="lede">No open actions. Add them from an incident's page.</p>{% endif %}
+</section>
+{% endblock %}

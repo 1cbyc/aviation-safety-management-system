@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% from '_csrf.html' import csrf with context %}
+{% block title %}Report an incident{% endblock %}
+{% block content %}
+<section class="narrow">
+    <h1>Report an incident to {{ organisation.name }}</h1>
+    <p class="lede">Report anything that harmed someone, damaged something, or could have. This is not for emergencies: call those in first.</p>
+    {% if error %}<p class="stop" role="alert">{{ error }}</p>{% endif %}
+    <form method="post">{{ csrf() }}
+        <label for="happened">Date it happened</label>
+        <input type="date" id="happened" name="happened" max="{{ latest }}" value="{{ form.happened }}" required>
+        <label for="location">Where</label>
+        <input type="text" id="location" name="location" maxlength="120" value="{{ form.location }}" aria-describedby="where" required>
+        <p class="note" id="where">For example an airport, stand, runway or route.</p>
+        <label for="type">Type of event</label>
+        <input type="text" id="type" name="type" list="types" maxlength="80" value="{{ form.type }}" autocomplete="off" aria-describedby="kind" required>
+        <datalist id="types">{% for t in types %}<option value="{{ t }}"></option>{% endfor %}</datalist>
+        <p class="note" id="kind">Pick a suggestion, or type your own.</p>
+        <label for="description">What happened</label>
+        <textarea id="description" name="description" rows="7" maxlength="10000" required>{{ form.description }}</textarea>
+        <label for="reporter">Your name and contact <span class="optional">optional</span></label>
+        <input type="text" id="reporter" name="reporter" maxlength="120" value="{{ form.reporter }}" aria-describedby="who">
+        <p class="note" id="who">Leave this empty to report anonymously. The safety team then can't contact you with questions.</p>
+        <button type="submit">Send report</button>
+    </form>
+</section>
+{% endblock %}

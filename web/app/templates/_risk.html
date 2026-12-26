@@ -1,0 +1,1 @@
+{% macro badge(risk, index) %}{% set level = risk.get_level(index) %}<span class="risk {{ (level or 'none')|lower }}-risk">{% if level %}<b>{{ index }}</b> {{ level }}{% else %}Not assessed{% endif %}</span>{% endmacro %}

@@ -41,6 +41,41 @@ CREATE TABLE IF NOT EXISTS reports (
     last TEXT NOT NULL,
     content BLOB NOT NULL
 );
+CREATE TABLE IF NOT EXISTS report_links (
+    organisation_id INTEGER PRIMARY KEY REFERENCES organisations(id),
+    token TEXT NOT NULL UNIQUE
+);
+CREATE TABLE IF NOT EXISTS incidents (
+    id INTEGER PRIMARY KEY,
+    organisation_id INTEGER NOT NULL REFERENCES organisations(id),
+    number INTEGER NOT NULL,
+    reported INTEGER NOT NULL,
+    happened TEXT NOT NULL,
+    type TEXT NOT NULL,
+    location TEXT NOT NULL,
+    description TEXT NOT NULL,
+    reporter TEXT NOT NULL,
+    risk TEXT NOT NULL DEFAULT '',
+    closed INTEGER,
+    UNIQUE (organisation_id, number)
+);
+CREATE TABLE IF NOT EXISTS actions (
+    id INTEGER PRIMARY KEY,
+    incident_id INTEGER NOT NULL REFERENCES incidents(id) ON DELETE CASCADE,
+    task TEXT NOT NULL,
+    owner TEXT NOT NULL,
+    due TEXT NOT NULL,
+    done INTEGER
+);
+CREATE INDEX IF NOT EXISTS actions_by_incident ON actions (incident_id);
+CREATE TABLE IF NOT EXISTS events (
+    id INTEGER PRIMARY KEY,
+    incident_id INTEGER NOT NULL REFERENCES incidents(id) ON DELETE CASCADE,
+    at INTEGER NOT NULL,
+    who TEXT NOT NULL,
+    what TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS events_by_incident ON events (incident_id);
 CREATE INDEX IF NOT EXISTS reports_by_organisation ON reports (organisation_id, uploaded);
 """
 

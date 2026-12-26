@@ -1,4 +1,5 @@
 """Run from any folder with: python -m unittest discover -s web/tests"""
+import gzip
 import io
 import os
 import re
@@ -10,7 +11,7 @@ import unittest
 WEB = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 sys.path.insert(0, WEB)
 
-from app import create_app, store
+from app import create_app, incident_store, risk, store
 
 
 class WebTest(unittest.TestCase):
@@ -187,7 +188,7 @@ class WebTest(unittest.TestCase):
         client = self.app.test_client()
         wrong = self.post(client, '/login', email='owner@lagos.example', password='wrong')
         self.assertEqual(wrong.status_code, 400)
-        self.assertEqual(self.post(client, '/login', email=' Owner@Lagos.example ', password='correct horse').location, '/')
+        self.assertEqual(self.post(client, '/login', email=' Owner@Lagos.example ', password='correct horse').location, '/incidents')
         self.assertIn(b'Lagos Air', client.get('/').data)
         self.post(client, '/logout')
         self.assertNotIn(b'Lagos Air', client.get('/').data)
@@ -218,7 +219,7 @@ class WebTest(unittest.TestCase):
         self.assertEqual(other.get('/team').location, '/login')
         self.assertEqual(self.client.get(reset).status_code, 404)
         self.assertEqual(self.post(other, '/login', email='owner@lagos.example', password='correct horse').status_code, 400)
-        self.assertEqual(self.post(other, '/login', email='owner@lagos.example', password='a brand new one').location, '/')
+        self.assertEqual(self.post(other, '/login', email='owner@lagos.example', password='a brand new one').location, '/incidents')
         self.assertEqual(self.app.test_client().get('/password').location, '/login')
 
     def test_forms_without_the_token_are_refused(self):
@@ -233,6 +234,148 @@ class WebTest(unittest.TestCase):
             if code == 0:
                 link = re.fullmatch(r'https://asms\.example(/join/[\w-]+)\n', done.stdout)[1]
                 self.assertEqual(self.client.get(link).status_code, 200)
+
+
+    def reporting_link(self, client=None):
+        page = (client or self.client).get('/incidents').get_data(as_text=True)
+        return re.search(r'/report/[\w-]+', page)[0]
+
+    def report(self, client=None, **changes):
+        form = {'happened': '2024-03-01', 'type': 'Hard landing', 'location': 'Lagos', 'description': 'Heavy touchdown.',
+                'reporter': '', **changes}
+        return self.post(self.app.test_client(), self.reporting_link(client), **form)
+
+    def test_staff_report_without_an_account(self):
+        sent = self.report(description='Heavy <b>touchdown</b>.')
+        self.assertIn(b'<strong>1</strong>', sent.data)
+        page = self.client.get('/incidents/1').get_data(as_text=True)
+        self.assertIn('stay anonymous', page)
+        self.assertIn('Heavy &lt;b&gt;touchdown', page)
+        self.report(reporter='Ada, ext 12')
+        self.assertIn(b'Ada, ext 12', self.client.get('/incidents/2').data)
+        for url in ('/incidents', '/incidents/1', '/incidents.csv', '/incidents/analysis', '/actions'):
+            self.assertEqual(self.app.test_client().get(url).location, '/login')
+
+    def test_incomplete_reports_are_refused_and_keep_what_was_typed(self):
+        for change in ({'happened': ''}, {'happened': '2999-01-01'}, {'description': ' '}, {'type': ''}, {'location': ''}):
+            response = self.report(**{'reporter': 'Ada', **change})
+            self.assertEqual(response.status_code, 400, change)
+            self.assertIn(b'value="Ada"', response.data)
+        self.assertIn(b'Open (0)', self.client.get('/incidents').data)
+
+    def test_replacing_the_reporting_link(self):
+        old = self.reporting_link()
+        self.post(self.client, '/incidents/link')
+        self.assertNotEqual(self.reporting_link(), old)
+        self.assertEqual(self.app.test_client().get(old).status_code, 404)
+
+    def test_reports_are_limited_per_hour(self):
+        with self.app.app_context():
+            for _ in range(60):
+                incident_store.add_incident(1, '2024-01-01', 't', 'l', 'd', '')
+        self.assertEqual(self.report().status_code, 429)
+
+    def test_risk_levels_match_icao(self):
+        levels = {'Intolerable': '5A 5B 5C 4A 4B 3A', 'Tolerable': '5D 5E 4C 4D 4E 3B 3C 3D 2A 2B 2C 1A',
+                  'Acceptable': '3E 2D 2E 1B 1C 1D 1E'}
+        self.assertEqual(sum(len(v.split()) for v in levels.values()), 25)
+        for level, indexes in levels.items():
+            for index in indexes.split():
+                self.assertEqual(risk.get_level(index), level, index)
+
+    def test_an_incident_from_report_to_closed(self):
+        self.report()
+        def act(path, **data):
+            return self.post(self.client, '/incidents/1' + path, **data)
+        self.assertIn(b'Assess the risk before', act('/close', note='x').data)
+        self.assertEqual(act('/risk', likelihood='9', severity='A').status_code, 400)
+        act('/risk', likelihood='4', severity='B')
+        self.assertIn(b'intolerable risk can', act('/close', note='x').data)
+        act('/risk', likelihood='2', severity='B')
+        self.assertEqual(act('/actions', task='Inspect gear', owner='Ada', due='soon').status_code, 400)
+        act('/actions', task='Inspect gear', owner='Ada', due='2024-03-05')
+        self.assertIn(b'1 overdue', self.client.get('/actions').data)
+        self.assertIn(b'Finish the open actions', act('/close', note='x').data)
+        act('/actions/1', done='1')
+        self.assertIn(b'No open actions', self.client.get('/actions').data)
+        self.assertEqual(act('/close', note='').status_code, 400)
+        self.assertEqual(act('/close', note='Gear inspected').status_code, 302)
+        self.assertEqual(act('/risk', likelihood='1', severity='E').status_code, 400)
+        self.assertIn(b'Closed (1)', self.client.get('/incidents').data)
+        act('/reopen')
+        page = self.client.get('/incidents/1').get_data(as_text=True)
+        steps = ['Reopened', 'Closed the incident: Gear inspected', 'Marked an action done', 'Added an action for Ada',
+                 '2B, tolerable (was 4B)', '4B, intolerable', 'Reported the incident']
+        places = [page.index(step, page.index('History')) for step in steps]
+        self.assertEqual(places, sorted(places))
+
+    def test_the_most_pressing_incidents_come_first(self):
+        for index in ('1E', '4A', '', '3C'):
+            self.report(type='Risk ' + (index or 'unknown'))
+            if index:
+                self.post(self.client, f'/incidents/{self.latest()}/risk', likelihood=index[0], severity=index[1])
+        page = self.client.get('/incidents').get_data(as_text=True)
+        self.assertEqual(re.findall(r'>Risk (\w+)</a>', page), ['unknown', '4A', '3C', '1E'])
+
+    def latest(self):
+        with self.app.app_context():
+            return store.get_db().execute('SELECT MAX(number) FROM incidents').fetchone()[0]
+
+    def test_organisations_cannot_reach_each_others_incidents(self):
+        self.report(type='Lagos secret')
+        self.post(self.client, '/incidents/1/actions', task='Secret task', owner='Ada', due='2024-03-05')
+        other = self.member(self.link('Abuja Air'), 'owner@abuja.example')
+        for url in ('/incidents', '/actions', '/incidents.csv'):
+            self.assertNotIn(b'ecret', other.get(url).data)
+        self.assertEqual(other.get('/incidents/1').status_code, 404)
+        self.report(other, type='Abuja one')  # also number 1, in its own organisation
+        self.post(other, '/incidents/1/actions/1', done='1')
+        self.post(other, '/incidents/1/delete')
+        self.assertIn(b'Lagos secret', self.client.get('/incidents/1').data)
+        self.assertIn(b'Secret task', self.client.get('/actions').data)
+
+    def test_only_owners_delete_incidents(self):
+        self.report()
+        page = self.post(self.client, '/team/invite').get_data(as_text=True)
+        colleague = self.member(re.search(r'/join/[\w-]+', page)[0], 'crew@lagos.example')
+        for url in ('/incidents/1/delete', '/incidents/link'):
+            self.assertEqual(self.post(colleague, url).status_code, 403)
+        self.assertEqual(self.post(self.client, '/incidents/1/delete').status_code, 302)
+        self.assertEqual(self.client.get('/incidents/1').status_code, 404)
+
+    def test_charts_count_identical_incidents_separately(self):
+        self.report()
+        self.report()
+        self.post(self.client, '/incidents/1/risk', likelihood='3', severity='C')
+        text = re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', self.client.get('/incidents/analysis').get_data(as_text=True)))
+        self.assertIn('2 incidents', text)
+        self.assertIn('Major 1 50%', text)
+
+    def test_csv_export_opens_safely_and_can_be_analysed(self):
+        self.report(description='=HYPERLINK("http://bad.example")')
+        content = self.client.get('/incidents.csv').data
+        self.assertIn(b"'=HYPERLINK", content)
+        _, text = self.upload(content)
+        self.assertIn('1 incident,', text)
+
+    def test_backups_can_be_restored_and_old_ones_go(self):
+        self.report(type='Kept safe')
+        with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryDirectory() as restored:
+            for day in range(1, 16):
+                open(os.path.join(folder, f'asms-202001{day:02}-000000.db.gz'), 'w').close()
+            env = {**os.environ, 'ASMS_DATA': self.app.config['DATA_FOLDER']}
+            done = subprocess.run([sys.executable, os.path.join(WEB, 'manage.py'), 'backup', folder],
+                                  env=env, capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            saved = sorted(os.listdir(folder))
+            self.assertEqual((len(saved), saved[0]), (14, 'asms-20200103-000000.db.gz'))
+            path = done.stdout.strip()
+            self.assertEqual(os.stat(path).st_mode & 0o077, 0)
+            with gzip.open(path) as source, open(os.path.join(restored, 'asms.db'), 'wb') as out:
+                out.write(source.read())
+            client = create_app(restored).test_client()
+            self.assertEqual(self.post(client, '/login', email='owner@lagos.example', password='correct horse').location, '/incidents')
+            self.assertIn(b'Kept safe', client.get('/incidents').data)
 
 
 if __name__ == '__main__':

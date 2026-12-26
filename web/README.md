@@ -22,6 +22,23 @@ settings, as environment variables:
 - `ASMS_DATA`: folder for the database, which holds the accounts and saved reports. defaults to `web/instance`. back this up.
 - `ASMS_URL`: the public address, such as `https://asms.nsisong.com`. used in links, and turns on https-only cookies.
 
+## incidents
+each organisation has a reporting link on its Incidents page. staff use it to report without an account, by name or anonymously.
+
+signed-in members score the risk with the example matrix in ICAO Doc 9859 (4th edition, section 2.5), add corrective actions with a person and due date, and close the incident once the actions are done and the risk is not intolerable. every change is kept in the incident's history.
+
+## backups
+```bash
+python web/manage.py backup /path/to/folder
+```
+saves a checked copy while the app is running and keeps the last 14. run it daily, and keep a copy off the server too.
+
+to restore: stop the app, then
+```bash
+gunzip -c asms-YYYYMMDD-HHMMSS.db.gz > "$ASMS_DATA/asms.db"
+```
+and start it again.
+
 ## what the csv needs
 - a date column, such as `incident_date` or `date`.
 - optional: severity (`severity`, `incident_severity`), type (`EventType`, `category`) and location (`location`, `airport`). each one you include gets its own breakdown.

@@ -14,6 +14,7 @@ def create_app(data_folder=None):
 
     from . import store
     from .auth import auth, csrf_token
+    from .incidents import incidents
     from .routes import main
 
     site_url = os.environ.get('ASMS_URL', 'http://127.0.0.1:5000').rstrip('/')
@@ -29,6 +30,7 @@ def create_app(data_folder=None):
     )
     app.teardown_appcontext(store.close_db)
     app.register_blueprint(auth)
+    app.register_blueprint(incidents)
     app.register_blueprint(main)
 
     # changes with the stylesheet, so browsers and the CDN never show an old one

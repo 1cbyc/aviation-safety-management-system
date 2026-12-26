@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% from '_csrf.html' import csrf with context %}
+{% from '_risk.html' import badge %}
+{% set page = 'incidents' %}
+{% block title %}Incidents{% endblock %}
+{% block content %}
+<section>
+    <h1>Incidents</h1>
+    <p class="tabs">
+        <a href="{{ url_for('incidents.index') }}"{% if not closed %} aria-current="page"{% endif %}>Open ({{ total - closed_count }})</a>
+        <a href="{{ url_for('incidents.index', show='closed') }}"{% if closed %} aria-current="page"{% endif %}>Closed ({{ closed_count }})</a>
+        {% if total %}<a href="{{ url_for('incidents.analysis') }}">Charts</a>
+        <a href="{{ url_for('incidents.export') }}">Download CSV</a>{% endif %}
+    </p>
+    {% if shown %}
+    <div class="scroll" tabindex="0" role="group" aria-label="{{ 'Closed' if closed else 'Open' }} incidents">
+    <table class="log">
+        <thead><tr><th scope="col">No.</th><th scope="col">What happened</th><th scope="col">Risk</th><th scope="col" class="when-col">Date</th><th scope="col" class="n">Open actions</th></tr></thead>
+        <tbody>
+        {% for i in shown %}
+        <tr><td>{{ i.number }}</td>
+            <th scope="row"><a href="{{ url_for('incidents.incident', number=i.number) }}">{{ i.type }}</a><span>{{ i.location }}. {{ i.description|truncate(110) }}</span></th>
+            <td>{{ badge(risk, i.risk) }}</td><td class="when-col">{{ i.happened }}</td><td class="n{{ '' if i.open_actions else ' zero' }}">{{ i.open_actions }}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}
+    <p class="lede">{{ 'No incidents have been closed yet.' if closed else ('No open incidents.' if total else 'No incidents have been reported yet. Send your staff the link below so they can start.') }}</p>
+    {% endif %}
+</section>
+<section class="narrow">
+    <h2>Reporting link for staff</h2>
+    <p class="note">Anyone with this link can report an incident without an account, by name or anonymously. They can't see any reports.</p>
+    <input type="text" class="spaced" value="{{ link }}" aria-label="Reporting link" readonly>
+    <p class="actions"><a class="button" href="{{ link }}">Report an incident</a></p>
+    {% if g.user.is_owner %}
+    <details>
+        <summary>Replace this link</summary>
+        <form action="{{ url_for('incidents.new_link') }}" method="post">{{ csrf() }}
+            <p>Do this if the link reaches people it shouldn't. The current link stops working, so staff will need the new one.</p>
+            <button type="submit">Replace link</button>
+        </form>
+    </details>
+    {% endif %}
+</section>
+{% endblock %}

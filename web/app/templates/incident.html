@@ -1,0 +1,96 @@
+{% extends 'base.html' %}
+{% from '_csrf.html' import csrf with context %}
+{% from '_risk.html' import badge %}
+{% set page = 'incidents' %}
+{% block title %}Incident {{ incident.number }}{% endblock %}
+{% block content %}
+<section>
+    <p><a href="{{ url_for('incidents.index') }}">All incidents</a></p>
+    <h1>{{ incident.number }}. {{ incident.type }}</h1>
+    <p class="lede">{{ incident.location }}, {{ incident.happened }}. Reported {{ incident.reported_on }} by {{ incident.reporter or 'someone who chose to stay anonymous' }}.</p>
+    <p class="state">{{ badge(risk, incident.risk) }}{% if incident.closed %} <span class="risk">Closed</span>{% endif %}</p>
+    {% if error %}<p class="stop" role="alert">{{ error }}</p>{% endif %}
+    <p class="told">{{ incident.description }}</p>
+</section>
+
+{% if not incident.closed %}
+<section>
+    <h2>Risk</h2>
+    <p class="note">How likely is this to happen again, and how bad could it reasonably be? Uses the example matrix in ICAO Doc 9859.</p>
+    <form class="row" action="{{ url_for('incidents.assess', number=incident.number) }}" method="post">{{ csrf() }}
+        <div><label for="likelihood">Likelihood</label>
+        <select id="likelihood" name="likelihood" required>
+            <option value="">Choose</option>
+            {% for value, (name, meaning) in risk.LIKELIHOODS.items() %}<option value="{{ value }}"{% if incident.risk[:1] == value|string %} selected{% endif %}>{{ value }} {{ name }}: {{ meaning }}</option>{% endfor %}
+        </select></div>
+        <div><label for="severity">Severity</label>
+        <select id="severity" name="severity" required>
+            <option value="">Choose</option>
+            {% for value, (name, meaning) in risk.SEVERITIES.items() %}<option value="{{ value }}"{% if incident.risk[1:] == value %} selected{% endif %}>{{ value }} {{ name }}: {{ meaning }}</option>{% endfor %}
+        </select></div>
+        <button type="submit">Save risk</button>
+    </form>
+</section>
+{% endif %}
+
+<section>
+    <h2>Corrective actions</h2>
+    {% if actions %}
+    <div class="scroll" tabindex="0" role="group" aria-label="Corrective actions">
+    <table class="log stacked">
+        <thead><tr><th scope="col">Action</th><th scope="col">Due</th><td></td></tr></thead>
+        <tbody>
+        {% for a in actions %}
+        <tr><th scope="row">{{ a.task }}<span>{{ a.owner }}</span></th>
+            <td>{% if a.done %}Done {{ a.done_on }}{% else %}{{ a.due }}{% if a.overdue %} <b class="late">Overdue</b>{% endif %}{% endif %}</td>
+            <td class="n">{% if not incident.closed %}<form action="{{ url_for('incidents.update_action', number=incident.number, action_id=a.id) }}" method="post">{{ csrf() }}<input type="hidden" name="done" value="{{ 0 if a.done else 1 }}"><button class="plain-button">{{ 'Mark not done' if a.done else 'Mark done' }}<span class="sr">: {{ a.task }}</span></button></form>{% endif %}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% elif incident.closed %}<p class="note">None were recorded.</p>{% endif %}
+    {% if not incident.closed %}
+    <form class="row" action="{{ url_for('incidents.add_action', number=incident.number) }}" method="post">{{ csrf() }}
+        <div class="wide"><label for="task">What needs to be done</label><input type="text" id="task" name="task" maxlength="500" required></div>
+        <div><label for="owner">Who will do it</label><input type="text" id="owner" name="owner" list="members" maxlength="120" autocomplete="off" required>
+        <datalist id="members">{% for m in members %}<option value="{{ m.email }}"></option>{% endfor %}</datalist></div>
+        <div><label for="due">Due</label><input type="date" id="due" name="due" min="{{ today }}" required></div>
+        <button type="submit">Add action</button>
+    </form>
+    {% endif %}
+</section>
+
+<section>
+    {% if incident.closed %}
+    <h2>Reopen</h2>
+    <form action="{{ url_for('incidents.reopen', number=incident.number) }}" method="post">{{ csrf() }}<button type="submit">Reopen incident</button></form>
+    {% else %}
+    <h2>Close</h2>
+    <p class="note">You can close it when the risk is tolerable or acceptable and every action is done.</p>
+    <form class="narrow" action="{{ url_for('incidents.close', number=incident.number) }}" method="post">{{ csrf() }}
+        <label for="note">Why it can be closed</label>
+        <input type="text" id="note" name="note" maxlength="1000" required>
+        <button type="submit">Close incident</button>
+    </form>
+    {% endif %}
+</section>
+
+<section>
+    <h2>History</h2>
+    <ol class="history">
+        {% for e in events %}<li><span>{{ e.time }} UTC, {{ e.who }}</span>{{ e.what }}</li>{% endfor %}
+    </ol>
+</section>
+
+{% if g.user.is_owner %}
+<div class="again">
+    <details>
+        <summary>Delete this incident</summary>
+        <form action="{{ url_for('incidents.delete', number=incident.number) }}" method="post">{{ csrf() }}
+            <p>For spam or test reports. This removes the incident, its actions and its history for everyone. Backups are kept for up to 14 days.</p>
+            <button type="submit" class="danger">Delete incident</button>
+        </form>
+    </details>
+</div>
+{% endif %}
+{% endblock %}

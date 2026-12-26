@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}Report sent{% endblock %}
+{% block content %}
+<section class="narrow">
+    <h1>Report sent</h1>
+    <p class="lede">{{ organisation.name }}'s safety team can now see it. It is incident <strong>{{ number }}</strong>, if you need to refer to it.</p>
+    <p class="actions"><a class="button" href="{{ url_for('incidents.report', token=token) }}">Report another incident</a></p>
+</section>
+{% endblock %}

@@ -2,12 +2,13 @@
 {% from '_chart.html' import monthly_chart %}
 {% from '_csrf.html' import csrf with context %}
 {% set page = 'home' %}
-{% block title %}{{ 'Your reports' if g.user else 'Aviation safety report analysis' }}{% endblock %}
+{% block title %}{{ 'Files' if g.user else 'Aviation safety report analysis' }}{% endblock %}
 {% block content %}
 <div class="start">
     <section>
-        <h1>{{ 'Upload your safety reports' if g.user else 'See what your safety reports have in common' }}</h1>
-        <p class="lede">Send a CSV export of your occurrence log. You get incidents by month, and which event types and locations the serious ones come from.</p>
+        <h1>{{ 'Analyse a CSV of past reports' if g.user else 'See what your safety reports have in common' }}</h1>
+        {% if g.user %}<p class="lede">Send a CSV export of your occurrence log. You get incidents by month, and which event types and locations the serious ones come from.</p>
+        {% else %}<p class="lede">Staff report incidents from a link. Your safety team scores the risk, assigns corrective actions and sees where the serious ones come from. You can also analyse a CSV of past reports.</p>{% endif %}
         {% if error %}<p class="stop" role="alert" id="error">{{ error }}</p>{% endif %}
         {% if g.user %}
         <form action="{{ url_for('main.upload_file') }}" method="post" enctype="multipart/form-data">{{ csrf() }}
@@ -15,10 +16,10 @@
             <input type="file" id="file" name="file" accept=".csv,text/csv" required{% if error %} aria-describedby="error"{% endif %}>
             <button type="submit">Analyse reports</button>
         </form>
-        <p class="note">Saved for {{ g.user.organisation }} only. You can delete it at any time.</p>
+        <p class="note">Saved for {{ g.user.organisation }} only. You can delete it at any time. Backups are kept for up to 14 days.</p>
         {% else %}
-        <p class="actions"><a class="button" href="{{ url_for('auth.login') }}">Sign in to upload</a></p>
-        <p class="note">Accounts are by invitation. Your reports are only visible to your organisation.</p>
+        <p class="actions"><a class="button" href="{{ url_for('auth.login') }}">Sign in</a></p>
+        <p class="note">Accounts are by invitation. Your data is only visible to your organisation.</p>
         {% endif %}
     </section>
     <section class="columns">

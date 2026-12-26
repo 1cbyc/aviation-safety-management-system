@@ -18,8 +18,9 @@
         <p class="name"><b>ASMS</b> <span>Aviation Safety Management System</span></p>
         <nav aria-label="Main">
             {% set here = page|default('') %}
-            {% if here == 'results' %}<span class="plate" aria-current="page">Results</span>{% endif %}
-            <a class="plate" href="{{ url_for('main.home') }}"{% if here == 'home' %} aria-current="page"{% endif %}>{{ 'Reports' if g.user else 'Home' }}</a>
+            {% if g.user %}<a class="plate" href="{{ url_for('incidents.index') }}"{% if here == 'incidents' %} aria-current="page"{% endif %}>Incidents</a>
+            <a class="plate" href="{{ url_for('incidents.actions') }}"{% if here == 'actions' %} aria-current="page"{% endif %}>Actions</a>{% endif %}
+            <a class="plate" href="{{ url_for('main.home') }}"{% if here == 'home' %} aria-current="page"{% endif %}>{{ 'Files' if g.user else 'Home' }}</a>
             {% if g.user %}<a class="plate" href="{{ url_for('auth.team') }}"{% if here == 'team' %} aria-current="page"{% endif %}>Team</a>
             {% else %}<a class="plate" href="{{ url_for('main.example') }}"{% if here == 'example' %} aria-current="page"{% endif %}>Example</a>
             <a class="plate" href="{{ url_for('auth.login') }}"{% if here == 'login' %} aria-current="page"{% endif %}>Sign in</a>{% endif %}

@@ -68,7 +68,7 @@ def owner_only(view):
 @auth.route('/login', methods=['GET', 'POST'])
 def login():
     if g.user:
-        return redirect(url_for('main.home'))
+        return redirect(url_for('incidents.index'))
     if request.method == 'GET':
         return render_template('login.html')
 
@@ -82,7 +82,7 @@ def login():
         return render_template('login.html', email=email, error='That email and password don\'t match.'), 400
     store.clear_failures(email)
     sign_in(user['id'])
-    return redirect(url_for('main.home'))
+    return redirect(url_for('incidents.index'))
 
 
 @auth.route('/logout', methods=['POST'])
@@ -113,7 +113,7 @@ def join(token):
         return render_template('join.html', link=link, email=email,
                                error=error or 'This link has already been used.'), 400
     sign_in(user_id)
-    return redirect(url_for('main.home'))
+    return redirect(url_for('incidents.index'))
 
 
 @auth.route('/password', methods=['GET', 'POST'])
