@@ -1,0 +1,32 @@
+{# One block per incident while a month's stack is short enough to count, solid bars after that. #}
+{% macro monthly_chart(results) %}
+{% set months = results.monthly %}
+{% set countable = results.busiest_count <= 20 %}
+{% set labelled = months|length <= 24 %}
+{% set severities = results.breakdowns.severity.rows if 'severity' in results.breakdowns else [] %}
+{% if severities %}
+<ul class="key" aria-label="Incidents by severity">
+    {% for row in severities %}
+    <li><i class="{{ results.tones[row.label] }}"></i>{{ row.label }} <b>{{ row.count }}</b> <span>{{ '%.0f'|format(row.percent) }}%</span></li>
+    {% endfor %}
+</ul>
+{% endif %}
+<div class="scroll" tabindex="0" role="group" aria-label="Chart of incidents per month">
+<ol class="months{{ '' if labelled else ' dense' }}" style="--rows: {{ results.busiest_count }}; --n: {{ months|length }}">
+    {% for m in months %}
+    <li title="{{ m.month.strftime('%B %Y') }}: {{ m.total }}">
+        <div class="stack" aria-hidden="true">
+            {% if m.total and (labelled or m.total == results.busiest_count) %}<b>{{ m.total }}</b>{% endif %}
+            {% set parts = m.counts if severities else [m.total] %}
+            {% for i in range(parts|length) %}{% set n = parts[i] %}{% set tone = results.tones[severities[i].label] if severities else 'plain' %}
+            {% if countable %}{% for _ in range(n) %}<i class="{{ tone }}"></i>{% endfor %}{% elif n %}<i class="{{ tone }} solid" style="--k: {{ n }}"></i>{% endif %}
+            {% endfor %}
+        </div>
+        <span class="when">{% if labelled %}<span aria-hidden="true">{{ m.month.strftime('%b') }}</span>{% endif %}
+        {% if loop.first or m.month.month == 1 %}<small aria-hidden="true">{{ m.month.year }}</small>{% endif %}
+        <span class="sr">{{ m.month.strftime('%B %Y') }}: {{ m.total }}</span></span>
+    </li>
+    {% endfor %}
+</ol>
+</div>
+{% endmacro %}

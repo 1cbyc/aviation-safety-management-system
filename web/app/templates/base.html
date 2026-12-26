@@ -2,30 +2,29 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}{% endblock %} | ASMS</title>
-    <style>
-        body { font: 16px/1.5 system-ui, sans-serif; color: #1c2733; background: #fff; max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; }
-        h1 { font-size: 1.75rem; line-height: 1.2; overflow-wrap: anywhere; }
-        h2 { font-size: 1.25rem; margin-top: 2.5rem; }
-        a { color: #1f5f99; }
-        img { max-width: 100%; height: auto; }
-        table { border-collapse: collapse; width: 100%; }
-        th, td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid #dde3e9; overflow-wrap: anywhere; }
-        th { overflow-wrap: normal; }
-        th.n, td.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-        .scroll { overflow-x: auto; }
-        .scroll th, .scroll td { overflow-wrap: normal; }
-        .bar { width: 40%; }
-        .bar div { background: #1f5f99; height: 12px; min-width: 2px; }
-        @media (max-width: 560px) { .bar { display: none; } }
-        .note { color: #51606f; }
-        .error { border: 1px solid #b3261e; color: #8c1d18; padding: 12px 16px; overflow-wrap: anywhere; }
-        button { font: inherit; background: #1f5f99; color: #fff; border: 0; padding: 10px 20px; cursor: pointer; }
-        input[type=file] { font: inherit; display: block; margin: 8px 0 16px; max-width: 100%; }
-    </style>
+    <meta name="description" content="Upload a CSV of aviation safety reports and see incidents by month, severity, event type and location.">
+    <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+    <link rel="preload" href="{{ url_for('static', filename='fonts/b612-700.woff2') }}" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/asms.css') }}">
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
+{# Taxiway sign rules: yellow on black is where you are, black on yellow is where you can go. #}
+<header class="sign">
+    <div class="sign-in">
+        <p class="name"><b>ASMS</b> <span>Aviation Safety Management System</span></p>
+        <nav aria-label="Main">
+            {% set here = page|default('upload') %}
+            {% if here == 'results' %}<span class="plate" aria-current="page">Results</span>{% endif %}
+            <a class="plate" href="{{ url_for('main.upload_file') }}"{% if here == 'upload' %} aria-current="page"{% endif %}>Upload</a>
+            <a class="plate" href="{{ url_for('main.example') }}"{% if here == 'example' %} aria-current="page"{% endif %}>Example</a>
+        </nav>
+    </div>
+</header>
+<main id="main">
 {% block content %}{% endblock %}
+</main>
 </body>
 </html>

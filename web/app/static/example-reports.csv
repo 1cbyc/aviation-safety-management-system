@@ -1,0 +1,53 @@
+incident_date,event_type,location,severity,description
+2025-01-15,Bird strike,Approach,Minor,"Single bird, no damage found on inspection"
+2025-01-15,Ramp collision,Stand 6,Minor,Steps moved before the area was clear
+2025-01-20,Foreign object,Runway 09/27,Minor,Loose pavement fragment removed
+2025-01-28,Runway incursion,Runway 09/27,Critical,Vehicle crossed holding point without clearance
+2025-02-01,Ramp collision,Apron east,Minor,Belt loader contacted cargo door sill
+2025-02-02,Bird strike,Runway 09/27,Moderate,Radome dent found on turnaround
+2025-02-04,Unstable approach,Approach,Moderate,High and fast at the stabilisation gate
+2025-02-05,Fuel spill,Stand 6,Moderate,Overflow from vent during uplift
+2025-02-06,Fuel spill,Stand 6,Minor,Overflow from vent during uplift
+2025-02-21,Bird strike,Approach,Minor,Radome dent found on turnaround
+2025-02-21,Foreign object,Runway 09/27,Moderate,Baggage tag and strap found on stand
+2025-03-10,Bird strike,Runway 09/27,Minor,Radome dent found on turnaround
+2025-04-09,Runway incursion,Taxiway B,Major,Aircraft passed the stop bar after a misheard readback
+2025-04-13,Runway incursion,Taxiway B,Moderate,Vehicle crossed holding point without clearance
+2025-04-17,Ramp collision,Stand 14,Major,Belt loader contacted cargo door sill
+2025-04-23,Unstable approach,Approach,Minor,High and fast at the stabilisation gate
+2025-04-26,Bird strike,Approach,Minor,"Single bird, no damage found on inspection"
+2025-05-03,Fuel spill,Stand 14,Minor,"Hose coupling leak, area cleaned"
+2025-05-03,Ramp collision,Stand 6,Minor,Tug clipped wingtip cone during pushback
+2025-05-06,Unstable approach,Approach,Minor,High and fast at the stabilisation gate
+2025-05-22,Foreign object,Taxiway B,Moderate,Baggage tag and strap found on stand
+2025-06-03,Ramp collision,Apron east,Moderate,Steps moved before the area was clear
+2025-06-09,Loss of separation,Approach,Major,"Conflict alert, traffic turned by ATC"
+2025-06-13,Ramp collision,Stand 14,Minor,Belt loader contacted cargo door sill
+2025-06-18,Bird strike,Approach,Minor,Radome dent found on turnaround
+2025-06-27,Foreign object,Apron east,Minor,Metal fastener found on inspection
+2025-07-01,Fuel spill,Stand 6,Moderate,"Hose coupling leak, area cleaned"
+2025-07-08,Runway incursion,Taxiway B,Major,Aircraft passed the stop bar after a misheard readback
+2025-07-21,Bird strike,Approach,Minor,Radome dent found on turnaround
+2025-07-28,Unstable approach,Approach,Minor,Go-around flown at 500 ft
+2025-08-05,Runway incursion,Runway 09/27,Major,Vehicle crossed holding point without clearance
+2025-08-07,Loss of separation,Approach,Major,Level bust corrected after ATC call
+2025-08-13,Foreign object,Apron east,Minor,Baggage tag and strap found on stand
+2025-08-13,Foreign object,Apron east,Minor,Loose pavement fragment removed
+2025-08-13,Unstable approach,Approach,Moderate,High and fast at the stabilisation gate
+2025-08-15,Loss of separation,En route,Critical,Level bust corrected after ATC call
+2025-08-20,Bird strike,Approach,Moderate,Radome dent found on turnaround
+2025-08-21,Bird strike,Runway 09/27,Minor,Radome dent found on turnaround
+2025-08-24,Foreign object,Apron east,Minor,Baggage tag and strap found on stand
+2025-09-03,Unstable approach,Approach,Moderate,Go-around flown at 500 ft
+2025-09-04,Ramp collision,Stand 14,Minor,Belt loader contacted cargo door sill
+2025-09-08,Unstable approach,Approach,Minor,Go-around flown at 500 ft
+2025-09-13,Ramp collision,Stand 14,Moderate,Tug clipped wingtip cone during pushback
+2025-09-13,Runway incursion,Taxiway B,Moderate,Vehicle crossed holding point without clearance
+2025-09-17,Bird strike,Approach,Minor,Radome dent found on turnaround
+2025-10-06,Unstable approach,Approach,Minor,Go-around flown at 500 ft
+2025-11-01,Foreign object,Taxiway B,Minor,Metal fastener found on inspection
+2025-11-02,Ramp collision,Stand 6,Minor,Steps moved before the area was clear
+2025-11-09,Loss of separation,Approach,Major,"Conflict alert, traffic turned by ATC"
+2025-12-01,Fuel spill,Stand 14,Minor,"Hose coupling leak, area cleaned"
+2025-12-04,Foreign object,Taxiway B,Minor,Metal fastener found on inspection
+2025-12-27,Bird strike,Runway 09/27,Moderate,Remains found on runway during inspection

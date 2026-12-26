@@ -38,7 +38,7 @@ class WebTest(unittest.TestCase):
         images = []
         for day in ('2024-01-01', '2024-05-01'):
             response, _ = self.upload(f'date\n{day}\n')
-            url = re.search(r'<img src="([^"]+)"', response.get_data(as_text=True))[1]
+            url = re.search(r'href="(/download/[^"]+)"', response.get_data(as_text=True))[1]
             with self.client.get(url) as image:
                 self.assertEqual((image.status_code, image.content_type), (200, 'image/png'))
             images.append(url)
@@ -49,9 +49,9 @@ class WebTest(unittest.TestCase):
                                      '2024-01-10,Incident,Lagos,Minor\n2024-01-11,Accident,Abuja,Critical\n'
                                      '2024-03-12,Incident, lagos ,minor\n2024-03-13,Incident,,Major\n')
         self.assertEqual(response.status_code, 200)
-        for expected in ('4 incidents', 'Critical 1 25%', 'Minor 2 50%', 'Incident 3 75%', 'Lagos 2 50%',
-                         'Not recorded 1 25%', 'Event type Critical Major Minor Total',
-                         'Incident 0 1 2 3', 'Accident 1 0 0 1'):
+        for expected in ('4 incidents', 'Critical 1 25%', 'Minor 2 50%', 'Lagos 2 50% 0 0 2',
+                         'Not recorded 1 25% 0 1 0', 'Event type Total Share Critical Major Minor',
+                         'Incident 3 75% 0 1 2', 'Accident 1 25% 1 0 0'):
             self.assertIn(expected, text)
         self.assertLess(text.index('Critical 1'), text.index('Minor 2'))
 
@@ -83,6 +83,22 @@ class WebTest(unittest.TestCase):
             self.assertIn(message, text)
         self.assertEqual(os.listdir(self.folder), [])
         self.assertEqual(self.client.post('/').status_code, 400)
+
+    def test_chart_draws_one_block_per_incident_until_there_are_too_many(self):
+        response, _ = self.upload('date,severity\n2024-01-01,Minor\n2024-01-02,Minor\n2024-03-01,Critical\n')
+        self.assertEqual(response.data.count(b'<i class="sev-6"></i>'), 3)  # two blocks and the key
+        response, text = self.upload('date,location\n' + ''.join(f'2024-01-01,Gate {n}\n' for n in range(30)))
+        self.assertEqual(response.data.count(b'solid'), 1)
+        self.assertIn('January 2024: 30', text)
+
+    def test_lettered_severities_keep_their_order(self):
+        _, text = self.upload('date,severity,type\n2024-01-01,C,x\n2024-01-02,C,x\n2024-01-03,A,x\n2024-01-04,B,x\n')
+        self.assertIn('Total Share A B C', text)
+
+    def test_example_page(self):
+        response = self.client.get('/example')
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'These reports are made up', response.data)
 
     def test_file_contents_are_escaped(self):
         response, _ = self.upload('date,location\n2024-01-01,<script>x</script>\n')

@@ -1,51 +1,65 @@
 {% extends 'base.html' %}
-{% block title %}Results{% endblock %}
+{% from '_chart.html' import monthly_chart %}
+{% set page = 'example' if is_example else 'results' %}
+{% block title %}{{ 'Example results' if is_example else 'Results' }}{% endblock %}
 {% set names = {'severity': 'severity', 'type': 'event type', 'location': 'location'} %}
 {% block content %}
-<h1>Results for {{ filename }}</h1>
-<p><strong>{{ results.total }}</strong> incident{{ '' if results.total == 1 else 's' }},
-{{ results.first.strftime('%d %b %Y') }} to {{ results.last.strftime('%d %b %Y') }}.
-{% if results.busiest|length == 1 %}The busiest month was {{ results.busiest[0] }}, with {{ results.busiest_count }}.{% endif %}</p>
+<div class="title">
+    <h1><span class="sr">Results for </span>{{ filename }}</h1>
+    <p class="lede"><strong>{{ results.total }}</strong> incident{{ '' if results.total == 1 else 's' }},
+    {{ results.first.strftime('%d %b %Y') }} to {{ results.last.strftime('%d %b %Y') }}.
+    {% if results.busiest|length == 1 and results.monthly|length > 1 %}The busiest month was {{ results.busiest[0] }}, with {{ results.busiest_count }}.{% endif %}</p>
+    {% if is_example %}<p class="note">These reports are made up. <a href="{{ url_for('static', filename='example-reports.csv') }}" download>Download the CSV</a> to see how it is laid out.</p>{% endif %}
+</div>
 
 {% if quality.duplicates or quality.undated or quality.date_note or quality.missing %}
-<ul class="note">
-    {% if quality.duplicates %}<li>Exact duplicate rows left out: {{ quality.duplicates }}.</li>{% endif %}
-    {% if quality.undated %}<li>Rows left out because the date was missing or unreadable: {{ quality.undated }}.</li>{% endif %}
-    {% if quality.date_note %}<li>{{ quality.date_note }}</li>{% endif %}
-    {% for field in quality.missing %}<li>No {{ names[field] }} column was found, so there is no breakdown by {{ names[field] }}.</li>{% endfor %}
-</ul>
+<section class="checks">
+    <h2>Check your file</h2>
+    <ul>
+        {% if quality.undated %}<li>Rows left out because the date was missing or unreadable: {{ quality.undated }}.</li>{% endif %}
+        {% if quality.duplicates %}<li>Exact duplicate rows left out: {{ quality.duplicates }}.</li>{% endif %}
+        {% if quality.date_note %}<li>{{ quality.date_note }}</li>{% endif %}
+        {% for field in quality.missing %}<li>No {{ names[field] }} column was found, so there is no breakdown by {{ names[field] }}.</li>{% endfor %}
+    </ul>
+</section>
 {% endif %}
 
-<h2>Incidents per month</h2>
-<img src="{{ url_for('main.download_file', filename=plot_filename) }}" alt="Line chart of incidents per month">
+<section>
+    <h2>Incidents per month</h2>
+    {{ monthly_chart(results) }}
+    {% if plot_filename %}<p class="note"><a href="{{ url_for('main.download_file', filename=plot_filename) }}" download>Download monthly totals as a PNG</a></p>{% endif %}
+</section>
 
-{% for field, breakdown in results.breakdowns.items() %}
-<h2>By {{ names[field] }}</h2>
-<table>
-    <thead><tr><th scope="col">{{ names[field]|capitalize }}</th><th scope="col" class="n">Incidents</th><th scope="col" class="n">Share</th><td class="bar"></td></tr></thead>
-    <tbody>
-    {% for row in breakdown.rows %}
-    <tr><td>{{ row.label }}</td><td class="n">{{ row.count }}</td><td class="n">{{ '%.0f'|format(row.percent) }}%</td><td class="bar"><div style="width: {{ '%.1f'|format(row.percent) }}%"></div></td></tr>
-    {% endfor %}
-    </tbody>
-</table>
-{% if breakdown.hidden %}<p class="note">{{ breakdown.hidden }} more not shown.</p>{% endif %}
+{% for field in ('type', 'location') if field in results.breakdowns %}
+{% set breakdown = results.breakdowns[field] %}
+{% set table = results.severity_by.get(field) %}
+<section>
+    <h2>By {{ names[field] }}</h2>
+    <div class="scroll" tabindex="0" role="group" aria-label="Table of incidents by {{ names[field] }}">
+    <table class="breakdown">
+        <thead><tr>
+            <th scope="col">{{ names[field]|capitalize }}</th><td class="bar"></td>
+            <th scope="col" class="n">Total</th><th scope="col" class="n share">Share</th>
+            {% if table %}{% for s in table.severities %}<th scope="col" class="n">{{ s }}</th>{% endfor %}{% endif %}
+        </tr></thead>
+        <tbody>
+        {% set most = breakdown.rows|map(attribute='count')|max %}
+        {% for row in breakdown.rows %}
+        <tr>
+            <th scope="row">{{ row.label }}</th>
+            <td class="bar"><div style="width: {{ '%.1f'|format(100 * row.count / most) }}%">
+                {%- if table %}{% for n in table.rows[loop.index0].counts %}{% if n %}<i class="{{ results.tones[table.severities[loop.index0]] }}" style="flex-grow: {{ n }}"></i>{% endif %}{% endfor %}{% else %}<i class="plain"></i>{% endif -%}
+            </div></td>
+            <td class="n total">{{ row.count }}</td><td class="n share">{{ '%.0f'|format(row.percent) }}%</td>
+            {% if table %}{% for n in table.rows[loop.index0].counts %}<td class="n{{ '' if n else ' zero' }}">{{ n }}</td>{% endfor %}{% endif %}
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% if breakdown.hidden %}<p class="note">{{ breakdown.hidden }} more not shown.</p>{% endif %}
+</section>
 {% endfor %}
 
-{% for field, table in results.severity_by.items() %}
-<h2>Severity by {{ names[field] }}</h2>
-<div class="scroll">
-<table>
-    <thead><tr><th scope="col">{{ names[field]|capitalize }}</th>{% for s in table.severities %}<th scope="col" class="n">{{ s }}</th>{% endfor %}<th scope="col" class="n">Total</th></tr></thead>
-    <tbody>
-    {% for row in table.rows %}
-    <tr><td>{{ row.label }}</td>{% for n in row.counts %}<td class="n">{{ n }}</td>{% endfor %}<td class="n">{{ row.total }}</td></tr>
-    {% endfor %}
-    </tbody>
-</table>
-</div>
-{% if table.hidden %}<p class="note">{{ table.hidden }} more not shown.</p>{% endif %}
-{% endfor %}
-
-<p><a href="{{ url_for('main.upload_file') }}">Upload another file</a></p>
+<p class="again"><a class="button" href="{{ url_for('main.upload_file') }}">{{ 'Upload your own file' if is_example else 'Upload another file' }}</a></p>
 {% endblock %}

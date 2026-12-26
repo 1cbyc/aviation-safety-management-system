@@ -1,12 +1,35 @@
 {% extends 'base.html' %}
+{% from '_chart.html' import monthly_chart %}
 {% block title %}Upload safety reports{% endblock %}
 {% block content %}
-<h1>Upload safety reports</h1>
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-<form action="{{ url_for('main.upload_file') }}" method="post" enctype="multipart/form-data">
-    <label for="file">CSV file</label>
-    <input type="file" id="file" name="file" accept=".csv,text/csv" required>
-    <button type="submit">Upload</button>
-</form>
-<p class="note">The file needs a date column. Add severity, event type and location columns to see incidents broken down by each.</p>
+<div class="start">
+    <section>
+        <h1>Upload your safety reports</h1>
+        <p class="lede">Send a CSV export of your occurrence log. You get incidents by month, and which event types and locations the serious ones come from.</p>
+        {% if error %}<p class="stop" role="alert" id="error">{{ error }}</p>{% endif %}
+        <form action="{{ url_for('main.upload_file') }}" method="post" enctype="multipart/form-data">
+            <label for="file">CSV file</label>
+            <input type="file" id="file" name="file" accept=".csv,text/csv" required{% if error %} aria-describedby="error"{% endif %}>
+            <button type="submit">Analyse reports</button>
+        </form>
+    </section>
+    <section class="columns">
+        <h2>Columns it reads</h2>
+        <table>
+            <thead><tr><th scope="col">Column</th><th scope="col">Also accepted as</th></tr></thead>
+            <tbody>
+                <tr><th scope="row">Date <em>required</em></th><td>incident_date, event date, occurrence date</td></tr>
+                <tr><th scope="row">Severity</th><td>incident_severity, severity level</td></tr>
+                <tr><th scope="row">Event type</th><td>incident type, occurrence type, category</td></tr>
+                <tr><th scope="row">Location</th><td>airport, station, place</td></tr>
+            </tbody>
+        </table>
+        <p class="note">Other columns are ignored. <a href="{{ url_for('static', filename='example-reports.csv') }}" download>Download the example CSV</a> to use as a template.</p>
+    </section>
+</div>
+<section class="preview">
+    <h2>What you get back</h2>
+    <p class="note">This is the example file: {{ example.total }} made-up reports from one airport. Each block is one incident. <a href="{{ url_for('main.example') }}">See its full results</a></p>
+    {{ monthly_chart(example) }}
+</section>
 {% endblock %}
