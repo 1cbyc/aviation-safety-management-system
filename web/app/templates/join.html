@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% from '_csrf.html' import csrf with context %}
+{% block title %}{{ 'Choose a new password' if link.email else 'Create your account' }}{% endblock %}
+{% block content %}
+<section class="narrow">
+    <h1>{{ 'Choose a new password' if link.email else 'Join ' ~ link.organisation }}</h1>
+    {% if error %}<p class="stop" role="alert">{{ error }}</p>{% endif %}
+    <form method="post">{{ csrf() }}
+        <label for="email">Email</label>
+        <input type="email" id="email" name="email" value="{{ link.email or email }}" autocomplete="username" required{% if link.email %} readonly{% endif %}>
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" autocomplete="new-password" minlength="10" aria-describedby="rule" required>
+        <p class="note" id="rule">At least 10 characters.</p>
+        <button type="submit">{{ 'Save password' if link.email else 'Create account' }}</button>
+    </form>
+</section>
+{% endblock %}

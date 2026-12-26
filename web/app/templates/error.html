@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}Something went wrong{% endblock %}
+{% block content %}
+<section class="narrow">
+    <h1>That didn't work</h1>
+    <p class="lede">{{ message }}</p>
+    <p class="actions"><a class="button" href="{{ url_for('main.home') }}">Go to the start page</a></p>
+</section>
+{% endblock %}

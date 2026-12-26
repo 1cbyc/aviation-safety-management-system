@@ -1,3 +1,4 @@
+{% from '_csrf.html' import csrf with context %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -7,7 +8,7 @@
     <meta name="description" content="Upload a CSV of aviation safety reports and see incidents by month, severity, event type and location.">
     <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
     <link rel="preload" href="{{ url_for('static', filename='fonts/b612-700.woff2') }}" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/asms.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/asms.css', v=css_version) }}">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -16,15 +17,24 @@
     <div class="sign-in">
         <p class="name"><b>ASMS</b> <span>Aviation Safety Management System</span></p>
         <nav aria-label="Main">
-            {% set here = page|default('upload') %}
+            {% set here = page|default('') %}
             {% if here == 'results' %}<span class="plate" aria-current="page">Results</span>{% endif %}
-            <a class="plate" href="{{ url_for('main.upload_file') }}"{% if here == 'upload' %} aria-current="page"{% endif %}>Upload</a>
-            <a class="plate" href="{{ url_for('main.example') }}"{% if here == 'example' %} aria-current="page"{% endif %}>Example</a>
+            <a class="plate" href="{{ url_for('main.home') }}"{% if here == 'home' %} aria-current="page"{% endif %}>{{ 'Reports' if g.user else 'Home' }}</a>
+            {% if g.user %}<a class="plate" href="{{ url_for('auth.team') }}"{% if here == 'team' %} aria-current="page"{% endif %}>Team</a>
+            {% else %}<a class="plate" href="{{ url_for('main.example') }}"{% if here == 'example' %} aria-current="page"{% endif %}>Example</a>
+            <a class="plate" href="{{ url_for('auth.login') }}"{% if here == 'login' %} aria-current="page"{% endif %}>Sign in</a>{% endif %}
         </nav>
     </div>
 </header>
 <main id="main">
+{% for message in get_flashed_messages() %}<p class="done" role="status">{{ message }}</p>{% endfor %}
 {% block content %}{% endblock %}
 </main>
+{% if g.user %}
+<footer>
+    <p>{{ g.user.email }}, {{ g.user.organisation }}</p>
+    <form action="{{ url_for('auth.logout') }}" method="post">{{ csrf() }}<button class="plain-button">Sign out</button></form>
+</footer>
+{% endif %}
 </body>
 </html>

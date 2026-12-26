@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% from '_chart.html' import monthly_chart %}
+{% from '_csrf.html' import csrf with context %}
 {% set page = 'example' if is_example else 'results' %}
 {% block title %}{{ 'Example results' if is_example else 'Results' }}{% endblock %}
 {% set names = {'severity': 'severity', 'type': 'event type', 'location': 'location'} %}
@@ -27,7 +28,7 @@
 <section>
     <h2>Incidents per month</h2>
     {{ monthly_chart(results) }}
-    {% if plot_filename %}<p class="note"><a href="{{ url_for('main.download_file', filename=plot_filename) }}" download>Download monthly totals as a PNG</a></p>{% endif %}
+    {% if report_id %}<p class="note"><a href="{{ url_for('main.chart', report_id=report_id) }}" download>Download monthly totals as a PNG</a></p>{% endif %}
 </section>
 
 {% for field in ('type', 'location') if field in results.breakdowns %}
@@ -61,5 +62,16 @@
 </section>
 {% endfor %}
 
-<p class="again"><a class="button" href="{{ url_for('main.upload_file') }}">{{ 'Upload your own file' if is_example else 'Upload another file' }}</a></p>
+<div class="again">
+    <a class="button" href="{{ url_for('main.home') }}">{{ 'Upload your own file' if is_example else 'Upload another file' }}</a>
+    {% if report_id %}
+    <details>
+        <summary>Delete this report</summary>
+        <form action="{{ url_for('main.delete_report', report_id=report_id) }}" method="post">{{ csrf() }}
+            <p>This removes the file and its results for everyone in {{ g.user.organisation }}. It can't be undone.</p>
+            <button type="submit" class="danger">Delete report</button>
+        </form>
+    </details>
+    {% endif %}
+</div>
 {% endblock %}

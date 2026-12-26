@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% from '_csrf.html' import csrf with context %}
+{% set page = 'team' %}
+{% block title %}Team{% endblock %}
+{% block content %}
+<section class="narrow">
+    <h1>{{ g.user.organisation }}</h1>
+    <p class="lede">Everyone here can see, upload and delete your organisation's reports.</p>
+    <table class="saved">
+        <thead><tr><th scope="col">Email</th><td></td></tr></thead>
+        <tbody>
+        {% for m in members %}
+        <tr><th scope="row">{{ m.email }}</th><td class="n">
+            {% if m.is_owner %}Owner{% elif g.user.is_owner %}
+            <form action="{{ url_for('auth.remove', user_id=m.id) }}" method="post">{{ csrf() }}<button class="plain-button">Remove<span class="sr"> {{ m.email }}</span></button></form>
+            {% endif %}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</section>
+{% if g.user.is_owner %}
+<section class="narrow">
+    <h2>Invite someone</h2>
+    {% if link %}
+    <label for="link">Send them this link</label>
+    <input type="text" id="link" value="{{ link }}" readonly>
+    <p class="note">It works once, for 7 days, and won't be shown again.</p>
+    {% endif %}
+    <form action="{{ url_for('auth.invite') }}" method="post">{{ csrf() }}<button type="submit">{{ 'Create another link' if link else 'Create invite link' }}</button></form>
+</section>
+{% endif %}
+{% endblock %}

@@ -10,35 +10,58 @@ import unittest
 WEB = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 sys.path.insert(0, WEB)
 
-from app import create_app
+from app import create_app, store
 
 
 class WebTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        app = create_app()
-        app.config.update(TESTING=True, UPLOAD_FOLDER=folder.name, PLOTS_FOLDER=folder.name)
-        self.folder = folder.name
-        self.client = app.test_client()
+        self.app = create_app(folder.name)
+        self.client = self.member(self.link('Lagos Air'), 'owner@lagos.example')
 
-    def upload(self, content, name='reports.csv'):
+    def link(self, organisation):
+        with self.app.app_context():
+            return '/join/' + store.create_link(store.create_organisation(organisation))
+
+    def post(self, client, url, **data):
+        """Posts a form the way a browser does, with the token from a page it has seen."""
+        client.get('/login')
+        with client.session_transaction() as session:
+            data['csrf'] = session.setdefault('csrf', 'test')
+        return client.post(url, data=data)
+
+    def member(self, link, email, password='correct horse'):
+        client = self.app.test_client()
+        self.assertEqual(self.post(client, link, email=email, password=password).status_code, 302)
+        return client
+
+    def saved(self):
+        with self.app.app_context():
+            return store.get_db().execute('SELECT id FROM reports').fetchall()
+
+    def upload(self, content, name='reports.csv', client=None):
+        client = client or self.client
         if isinstance(content, str):
             content = content.encode()
-        response = self.client.post('/', data={'file': (io.BytesIO(content), name)})
+        response = self.post(client, '/', file=(io.BytesIO(content), name))
+        if response.status_code == 302:
+            self.address = response.location
+            response = client.get(response.location)
         return response, re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', response.get_data(as_text=True)))
 
     def test_starts_from_either_folder(self):
         for cwd, code in [(WEB, 'import run'), (os.path.dirname(WEB), 'import web.run as run'),
                           (os.path.dirname(WEB), 'import runpy; runpy.run_path("web/run.py")')]:
-            done = subprocess.run([sys.executable, '-c', code], cwd=cwd, capture_output=True, text=True)
+            done = subprocess.run([sys.executable, '-c', code], cwd=cwd, env={**os.environ, 'ASMS_DATA': self.app.config['DATA_FOLDER']},
+                                  capture_output=True, text=True)
             self.assertEqual(done.returncode, 0, done.stderr)
 
     def test_chart_is_served_and_uploads_do_not_overwrite_each_other(self):
         images = []
         for day in ('2024-01-01', '2024-05-01'):
             response, _ = self.upload(f'date\n{day}\n')
-            url = re.search(r'href="(/download/[^"]+)"', response.get_data(as_text=True))[1]
+            url = re.search(r'href="(/reports/[^"]+png)"', response.get_data(as_text=True))[1]
             with self.client.get(url) as image:
                 self.assertEqual((image.status_code, image.content_type), (200, 'image/png'))
             images.append(url)
@@ -81,8 +104,8 @@ class WebTest(unittest.TestCase):
             response, text = self.upload(content)
             self.assertEqual(response.status_code, 400, text)
             self.assertIn(message, text)
-        self.assertEqual(os.listdir(self.folder), [])
-        self.assertEqual(self.client.post('/').status_code, 400)
+        self.assertEqual(self.saved(), [])
+        self.assertEqual(self.post(self.client, '/').status_code, 400)
 
     def test_chart_draws_one_block_per_incident_until_there_are_too_many(self):
         response, _ = self.upload('date,severity\n2024-01-01,Minor\n2024-01-02,Minor\n2024-03-01,Critical\n')
@@ -107,6 +130,94 @@ class WebTest(unittest.TestCase):
     def test_excel_windows_encoding(self):
         _, text = self.upload('date,location\n2024-01-01,Málaga\n'.encode('cp1252'))
         self.assertIn('Málaga', text)
+
+    def test_visitors_cannot_upload_or_open_reports(self):
+        self.upload('date\n2024-01-01\n')
+        visitor = self.app.test_client()
+        self.assertEqual(visitor.get('/').status_code, 200)
+        self.assertNotIn(b'type="file"', visitor.get('/').data)
+        self.assertEqual(self.post(visitor, '/', file=(io.BytesIO(b'date\n2024-01-01\n'), 'a.csv')).location, '/login')
+        for url in (self.address, self.address + '/chart.png', '/team'):
+            self.assertEqual(visitor.get(url).location, '/login')
+        self.assertEqual(len(self.saved()), 1)
+
+    def test_organisations_cannot_reach_each_others_reports(self):
+        self.upload('date\n2024-01-01\n', 'lagos-only.csv')
+        other = self.member(self.link('Abuja Air'), 'owner@abuja.example')
+        self.assertNotIn(b'lagos-only', other.get('/').data)
+        self.assertEqual(other.get(self.address).status_code, 404)
+        self.assertEqual(other.get(self.address + '/chart.png').status_code, 404)
+        self.assertEqual(self.post(other, self.address + '/delete').status_code, 404)
+        self.assertEqual(self.client.get(self.address).status_code, 200)
+
+    def test_reports_can_be_reopened_and_deleted(self):
+        self.upload('date\n2024-01-01\n', 'march.csv')
+        self.assertIn(b'march.csv', self.client.get('/').data)
+        self.assertEqual(self.post(self.client, self.address + '/delete').status_code, 302)
+        self.assertEqual(self.client.get(self.address).status_code, 404)
+        self.assertEqual(self.saved(), [])
+
+    def test_links_work_once_and_expire(self):
+        link = self.link('Kano Air')
+        self.member(link, 'a@kano.example')
+        self.assertEqual(self.client.get(link).status_code, 404)
+        expired = self.link('Jos Air')
+        with self.app.app_context():
+            store.get_db().execute('UPDATE links SET expires = 1')
+        self.assertEqual(self.client.get(expired).status_code, 404)
+
+    def test_joining_needs_a_new_email_and_a_long_password(self):
+        link, visitor = self.link('Kano Air'), self.app.test_client()
+        for email, password in [('OWNER@lagos.example', 'correct horse'), ('a@kano.example', 'short'), ('nope', 'correct horse')]:
+            self.assertEqual(self.post(visitor, link, email=email, password=password).status_code, 400)
+        self.member(link, 'a@kano.example')
+
+    def test_owner_invites_and_removes_people(self):
+        page = self.post(self.client, '/team/invite').get_data(as_text=True)
+        colleague = self.member(re.search(r'/join/[\w-]+', page)[0], 'crew@lagos.example')
+        self.upload('date\n2024-01-01\n')
+        self.assertEqual(colleague.get(self.address).status_code, 200)
+        self.assertEqual(self.post(colleague, '/team/invite').status_code, 403)
+        self.assertEqual(self.post(colleague, '/team/1/remove').status_code, 403)
+        self.assertEqual(self.post(self.client, '/team/1/remove').status_code, 404)  # the owner
+        self.assertEqual(self.post(self.client, '/team/2/remove').status_code, 302)
+        self.assertEqual(colleague.get(self.address).location, '/login')
+
+    def test_signing_in_and_out(self):
+        client = self.app.test_client()
+        wrong = self.post(client, '/login', email='owner@lagos.example', password='wrong')
+        self.assertEqual(wrong.status_code, 400)
+        self.assertEqual(self.post(client, '/login', email=' Owner@Lagos.example ', password='correct horse').location, '/')
+        self.assertIn(b'Lagos Air', client.get('/').data)
+        self.post(client, '/logout')
+        self.assertNotIn(b'Lagos Air', client.get('/').data)
+
+    def test_repeated_wrong_passwords_are_blocked_for_known_and_unknown_emails(self):
+        for email in ('owner@lagos.example', 'nobody@lagos.example'):
+            client = self.app.test_client()
+            codes = [self.post(client, '/login', email=email, password='wrong').status_code for _ in range(11)]
+            self.assertEqual(codes, [400] * 10 + [429])
+        self.assertEqual(self.post(client, '/login', email='owner@lagos.example', password='correct horse').status_code, 429)
+
+    def test_new_password_signs_out_other_browsers(self):
+        with self.app.app_context():
+            link = '/join/' + store.create_link(1, 1)
+        fresh = self.member(link, 'ignored@example.com', 'a brand new one')
+        self.assertIn(b'owner@lagos.example', fresh.get('/').data)
+        self.assertNotIn(b'owner@lagos.example', self.client.get('/').data)
+
+    def test_forms_without_the_token_are_refused(self):
+        for url in ('/', '/login', '/logout', '/team/invite', '/team/2/remove'):
+            self.assertEqual(self.client.post(url).status_code, 400, url)
+
+    def test_account_commands(self):
+        env = {**os.environ, 'ASMS_DATA': self.app.config['DATA_FOLDER'], 'ASMS_URL': 'https://asms.example'}
+        for args, code in [(['invite', 'Kano Air'], 0), (['reset', 'owner@lagos.example'], 0), (['reset', 'no@one'], 1), ([], 1)]:
+            done = subprocess.run([sys.executable, os.path.join(WEB, 'manage.py'), *args], env=env, capture_output=True, text=True)
+            self.assertEqual(done.returncode, code, done.stderr)
+            if code == 0:
+                link = re.fullmatch(r'https://asms\.example(/join/[\w-]+)\n', done.stdout)[1]
+                self.assertEqual(self.client.get(link).status_code, 200)
 
 
 if __name__ == '__main__':

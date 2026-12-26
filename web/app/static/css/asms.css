@@ -123,3 +123,31 @@ thead th, thead td { border-bottom: 2px solid var(--ink); font-size: .8125rem; f
     * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
     section { break-inside: avoid; }
 }
+
+/* accounts */
+.narrow { max-width: 34rem; }
+.actions { margin-top: 2rem; }
+.actions + .note, form + .note { margin-top: 1rem; }
+input[type=email], input[type=password], input[type=text] { display: block; width: 100%; padding: .75rem .875rem; border: 2px solid var(--ink); border-radius: 3px; background: #fff; color: var(--ink); font: inherit; }
+input[readonly] { background: #f3f5f6; }
+input + label { margin-top: 1.25rem; }
+input + .note { margin-top: .5rem; }
+.narrow .saved, .narrow h2 + label { margin-top: 1.5rem; }
+.saved th { font-weight: 400; overflow-wrap: anywhere; }
+.saved td:not(.n) { white-space: nowrap; }
+.saved form, footer form { margin: 0; }
+.plain-button { margin: 0; padding: 0; background: none; color: inherit; font-weight: 400; text-decoration: underline; text-underline-offset: .2em; }
+.plain-button:hover { background: none; text-decoration: underline; text-decoration-thickness: 3px; }
+.done { padding: 1rem 1.25rem; border: 2px solid var(--ink); border-radius: 3px; }
+.again { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1.5rem 2rem; }
+.again summary { padding: .875rem 0; cursor: pointer; }
+.again details form { max-width: 26rem; margin-top: .5rem; }
+.danger { background: var(--stop); }
+footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 2rem; max-width: 72rem; margin: 0 auto; padding: 1.25rem clamp(1rem, 4vw, 2.5rem) 2rem; border-top: 1px solid var(--rule); font-size: .875rem; overflow-wrap: anywhere; }
+@media (max-width: 34rem) {
+    .plain-button { width: auto; }
+    .saved .uploaded { display: none; }
+    .saved th { min-width: 7rem; }
+    .saved td.period { white-space: normal; }
+}
+@media print { footer { display: none; } }

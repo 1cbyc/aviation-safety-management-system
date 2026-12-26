@@ -1,17 +1,25 @@
 {% extends 'base.html' %}
 {% from '_chart.html' import monthly_chart %}
-{% block title %}Upload safety reports{% endblock %}
+{% from '_csrf.html' import csrf with context %}
+{% set page = 'home' %}
+{% block title %}{{ 'Your reports' if g.user else 'Aviation safety report analysis' }}{% endblock %}
 {% block content %}
 <div class="start">
     <section>
-        <h1>Upload your safety reports</h1>
+        <h1>{{ 'Upload your safety reports' if g.user else 'See what your safety reports have in common' }}</h1>
         <p class="lede">Send a CSV export of your occurrence log. You get incidents by month, and which event types and locations the serious ones come from.</p>
         {% if error %}<p class="stop" role="alert" id="error">{{ error }}</p>{% endif %}
-        <form action="{{ url_for('main.upload_file') }}" method="post" enctype="multipart/form-data">
+        {% if g.user %}
+        <form action="{{ url_for('main.upload_file') }}" method="post" enctype="multipart/form-data">{{ csrf() }}
             <label for="file">CSV file</label>
             <input type="file" id="file" name="file" accept=".csv,text/csv" required{% if error %} aria-describedby="error"{% endif %}>
             <button type="submit">Analyse reports</button>
         </form>
+        <p class="note">Saved for {{ g.user.organisation }} only. You can delete it at any time.</p>
+        {% else %}
+        <p class="actions"><a class="button" href="{{ url_for('auth.login') }}">Sign in to upload</a></p>
+        <p class="note">Accounts are by invitation. Your reports are only visible to your organisation.</p>
+        {% endif %}
     </section>
     <section class="columns">
         <h2>Columns it reads</h2>
@@ -27,9 +35,25 @@
         <p class="note">Other columns are ignored. <a href="{{ url_for('static', filename='example-reports.csv') }}" download>Download the example CSV</a> to use as a template.</p>
     </section>
 </div>
+{% if saved %}
+<section>
+    <h2>Saved reports</h2>
+    <div class="scroll" tabindex="0" role="group" aria-label="Saved reports">
+    <table class="saved">
+        <thead><tr><th scope="col">File</th><th scope="col">Period</th><th scope="col" class="uploaded">Uploaded</th><th scope="col" class="n">Incidents</th></tr></thead>
+        <tbody>
+        {% for r in saved %}
+        <tr><th scope="row"><a href="{{ url_for('main.report', report_id=r.id) }}">{{ r.filename }}</a></th><td class="period">{{ r.first }} to {{ r.last }}</td><td class="uploaded">{{ r.uploaded }}</td><td class="n">{{ r.incidents }}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</section>
+{% else %}
 <section class="preview">
     <h2>What you get back</h2>
     <p class="note">This is the example file: {{ example.total }} made-up reports from one airport. Each block is one incident. <a href="{{ url_for('main.example') }}">See its full results</a></p>
     {{ monthly_chart(example) }}
 </section>
+{% endif %}
 {% endblock %}

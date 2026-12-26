@@ -168,3 +168,7 @@ dir.txt
 # files the web app creates while running
 /app/uploads/*
 /app/static/plots/*
+
+
+# accounts and saved reports, when ASMS_DATA is not set
+/instance/
