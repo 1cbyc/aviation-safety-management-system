@@ -1,17 +1,16 @@
-import sys
 import os
+import sys
+
 from flask import Flask
 
-# Add the 'web' directory to sys.path
+# Add the 'web' directory to sys.path so that `src` can be imported
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
-# Print the sys.path for debugging
-print("sys.path in __init__.py:", sys.path)
 
 def create_app():
     app = Flask(__name__)
 
-    # Set configuration paths
+    # Absolute paths, so files are saved and served from the same place
     app.config['UPLOAD_FOLDER'] = os.path.join(app.root_path, 'uploads')
     app.config['PLOTS_FOLDER'] = os.path.join(app.root_path, 'static', 'plots')
 

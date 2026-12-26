@@ -1,12 +1,12 @@
 import os
+import uuid
 
-import matplotlib.pyplot as plt
-from flask import Blueprint, render_template, request, redirect, send_from_directory, current_app
+from flask import Blueprint, current_app, render_template, request, send_from_directory
 from werkzeug.utils import secure_filename
 
-from src.analysis import get_summary_statistics, get_safety_trends
+from src.analysis import analyse
 from src.data_ingestion import load_data
-from src.data_preprocessing import clean_data, transform_data
+from src.data_preprocessing import ReportError, prepare_reports
 from src.visualization import plot_safety_trends
 
 main = Blueprint('main', __name__)
@@ -14,50 +14,33 @@ main = Blueprint('main', __name__)
 
 @main.route('/', methods=['GET', 'POST'])
 def upload_file():
-    if request.method == 'POST':
-        if 'file' not in request.files:
-            return redirect(request.url)
-        file = request.files['file']
-        if file.filename == '':
-            return redirect(request.url)
-        if file:
-            filename = secure_filename(file.filename)
-            file_path = os.path.join(current_app.config['UPLOAD_FOLDER'], filename)
+    if request.method == 'GET':
+        return render_template('upload.html')
 
-            try:
-                # Ensure the directory exists
-                os.makedirs(current_app.config['UPLOAD_FOLDER'], exist_ok=True)
-                os.makedirs(current_app.config['PLOTS_FOLDER'], exist_ok=True)
+    file = request.files.get('file')
+    if file is None or file.filename == '':
+        return render_template('upload.html', error='Choose a CSV file to upload.'), 400
 
-                file_path = os.path.join(current_app.config['UPLOAD_FOLDER'], filename)
-                file.save(file_path)
+    # a unique id, so two uploads with the same name never overwrite each other
+    upload_id = uuid.uuid4().hex
+    safe_name = secure_filename(file.filename) or 'upload.csv'
+    file_path = os.path.join(current_app.config['UPLOAD_FOLDER'], f'{upload_id}_{safe_name[-100:]}')
+    file.save(file_path)
 
-                # Load and process the data
-                df = load_data(file_path)
-                df = clean_data(df)
-                df = transform_data(df)
+    try:
+        reports, quality = prepare_reports(load_data(file_path))
+    except ReportError as e:
+        os.remove(file_path)
+        return render_template('upload.html', error=str(e)), 400
 
-                # Generate summary statistics and safety trends
-                summary_stats = get_summary_statistics(df)
-                trends = get_safety_trends(df)
+    results = analyse(reports)
+    plot_filename = f'safety_trends_{upload_id}.png'
+    plot_safety_trends(results['trends'], os.path.join(current_app.config['PLOTS_FOLDER'], plot_filename))
 
-                # Plot and save the safety trends graph
-                plot_filename = f'safety_trends_{filename.split(".")[0]}.png'
-                plot_path = os.path.join(current_app.config['PLOTS_FOLDER'], plot_filename)
-                plot_safety_trends(trends)  # Plot the trends
-                plt.savefig(plot_path)  # Save the plot manually
-                plt.close()  # Close the plot to free up memory
+    return render_template('results.html', filename=file.filename, results=results,
+                           quality=quality, plot_filename=plot_filename)
 
-                # Return a link to download the generated plot
-                return render_template('results.html', summary=summary_stats.to_html(), plot_filename=plot_filename)
-            except Exception as e:
-                return str(e), 500
-
-    return render_template('upload.html')
 
 @main.route('/download/<filename>')
 def download_file(filename):
-    try:
-        return send_from_directory(directory=current_app.config['PLOTS_FOLDER'], path=filename)
-    except Exception as e:
-        return str(e), 500
+    return send_from_directory(current_app.config['PLOTS_FOLDER'], filename)

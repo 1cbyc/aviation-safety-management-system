@@ -164,3 +164,7 @@ cython_debug/
 commit.py
 
 dir.txt
+
+# files the web app creates while running
+/app/uploads/*
+/app/static/plots/*

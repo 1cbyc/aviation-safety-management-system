@@ -1,29 +1,20 @@
-import pandas as pd
-import matplotlib.pyplot as plt
+from matplotlib.dates import AutoDateLocator, ConciseDateFormatter
+from matplotlib.figure import Figure
+from matplotlib.ticker import MaxNLocator
 
-def plot_safety_trends(trends, save_path=None):
-    """
-    Plots safety trends and optionally saves the plot.
 
-    Parameters:
-    - trends (pd.DataFrame): The DataFrame containing trends to plot.
-    - save_path (str, optional): The path where the plot should be saved.
-    """
-    plt.figure(figsize=(10, 6))
-
-    # Convert the PeriodIndex to datetime
-    if isinstance(trends.index, pd.PeriodIndex):
-        x = trends.index.to_timestamp()
-    else:
-        x = trends.index
-
-    plt.plot(x, trends, marker='o', linestyle='-', color='b')
-    plt.title('Safety Trends Over Time')
-    plt.xlabel('Date')
-    plt.ylabel('Incidents')
-    plt.grid(True)
-
-    if save_path:
-        plt.savefig(save_path)
-    else:
-        plt.show()
+def plot_safety_trends(trends, save_path):
+    """Saves a chart of incidents per month to save_path."""
+    # Figure instead of pyplot: pyplot isn't safe when requests run at the same time
+    figure = Figure(figsize=(10, 4.5), layout='constrained')
+    axes = figure.subplots()
+    axes.plot(trends.index.to_timestamp(), trends.to_numpy(), marker='o', color='#1f5f99')
+    axes.set_ylabel('Incidents')
+    axes.set_ylim(bottom=0)
+    axes.yaxis.set_major_locator(MaxNLocator(integer=True))
+    locator = AutoDateLocator(minticks=1)
+    axes.xaxis.set_major_locator(locator)
+    axes.xaxis.set_major_formatter(ConciseDateFormatter(locator))
+    axes.grid(True, axis='y', alpha=0.3)
+    axes.spines[['top', 'right']].set_visible(False)
+    figure.savefig(save_path, dpi=150)

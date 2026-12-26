@@ -1,19 +1,51 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Results</title>
-</head>
-<body>
-    <h1>Analysis Results</h1>
-    <h2>Summary Statistics</h2>
-    <div>
-        {{ summary | safe }}
-    </div>
-<!--    <h2>Download the safety trends plot:</h2>-->
-<!--    <a href="{{ url_for('main.download_file', filename=plot_filename) }}">Download Now</a>-->
-    <h2>Safety Trends Plot</h2>
-    <img src="{{ url_for('main.download_file', filename=plot_filename) }}" alt="Safety Trends Plot">
-</body>
-</html>
+{% extends 'base.html' %}
+{% block title %}Results{% endblock %}
+{% set names = {'severity': 'severity', 'type': 'event type', 'location': 'location'} %}
+{% block content %}
+<h1>Results for {{ filename }}</h1>
+<p><strong>{{ results.total }}</strong> incident{{ '' if results.total == 1 else 's' }},
+{{ results.first.strftime('%d %b %Y') }} to {{ results.last.strftime('%d %b %Y') }}.
+{% if results.busiest|length == 1 %}The busiest month was {{ results.busiest[0] }}, with {{ results.busiest_count }}.{% endif %}</p>
+
+{% if quality.duplicates or quality.undated or quality.date_note or quality.missing %}
+<ul class="note">
+    {% if quality.duplicates %}<li>Exact duplicate rows left out: {{ quality.duplicates }}.</li>{% endif %}
+    {% if quality.undated %}<li>Rows left out because the date was missing or unreadable: {{ quality.undated }}.</li>{% endif %}
+    {% if quality.date_note %}<li>{{ quality.date_note }}</li>{% endif %}
+    {% for field in quality.missing %}<li>No {{ names[field] }} column was found, so there is no breakdown by {{ names[field] }}.</li>{% endfor %}
+</ul>
+{% endif %}
+
+<h2>Incidents per month</h2>
+<img src="{{ url_for('main.download_file', filename=plot_filename) }}" alt="Line chart of incidents per month">
+
+{% for field, breakdown in results.breakdowns.items() %}
+<h2>By {{ names[field] }}</h2>
+<table>
+    <thead><tr><th scope="col">{{ names[field]|capitalize }}</th><th scope="col" class="n">Incidents</th><th scope="col" class="n">Share</th><td class="bar"></td></tr></thead>
+    <tbody>
+    {% for row in breakdown.rows %}
+    <tr><td>{{ row.label }}</td><td class="n">{{ row.count }}</td><td class="n">{{ '%.0f'|format(row.percent) }}%</td><td class="bar"><div style="width: {{ '%.1f'|format(row.percent) }}%"></div></td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% if breakdown.hidden %}<p class="note">{{ breakdown.hidden }} more not shown.</p>{% endif %}
+{% endfor %}
+
+{% for field, table in results.severity_by.items() %}
+<h2>Severity by {{ names[field] }}</h2>
+<div class="scroll">
+<table>
+    <thead><tr><th scope="col">{{ names[field]|capitalize }}</th>{% for s in table.severities %}<th scope="col" class="n">{{ s }}</th>{% endfor %}<th scope="col" class="n">Total</th></tr></thead>
+    <tbody>
+    {% for row in table.rows %}
+    <tr><td>{{ row.label }}</td>{% for n in row.counts %}<td class="n">{{ n }}</td>{% endfor %}<td class="n">{{ row.total }}</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% if table.hidden %}<p class="note">{{ table.hidden }} more not shown.</p>{% endif %}
+{% endfor %}
+
+<p><a href="{{ url_for('main.upload_file') }}">Upload another file</a></p>
+{% endblock %}

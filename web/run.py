@@ -1,16 +1,17 @@
-from flask import Flask
-# from app.routes import main
-from web.app.routes import main
-
 import logging
-logging.basicConfig(level=logging.DEBUG)
+import os
+import sys
 
-app = Flask(__name__, template_folder='app/templates')  # Ensure this path is correct
-# Configure the paths for file uploads and plot storage
-app.config['UPLOAD_FOLDER'] = 'app/uploads'
-app.config['PLOTS_FOLDER'] = 'app/static/plots'
+# put the web folder first, so `app` and `src` are always the ones in here,
+# whichever folder the app is started from
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-app.register_blueprint(main)
+from app import create_app
+
+logging.basicConfig(level=logging.INFO)
+
+app = create_app()
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    # set FLASK_DEBUG=1 while developing. it must stay off anywhere public.
+    app.run(debug=os.environ.get('FLASK_DEBUG') == '1')
