@@ -1,12 +1,16 @@
 """Run from any folder with: python -m unittest discover -s web/tests"""
 import gzip
+import hashlib
+import http.server
 import io
+import json
 import os
 import re
 import smtplib
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from unittest import mock
 
@@ -335,6 +339,41 @@ class WebTest(unittest.TestCase):
         self.post(other, '/incidents/1/delete')
         self.assertIn(b'Lagos secret', self.client.get('/incidents/1').data)
         self.assertIn(b'Secret task', self.client.get('/actions').data)
+
+    def test_backups_are_sent_off_the_server_and_failures_are_loud(self):
+        received = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_PUT(self):
+                body = self.rfile.read(int(self.headers['Content-Length']))
+                ok = self.headers['Authorization'] == 'Bearer secret'
+                if ok:
+                    received.append((self.path, body, self.headers['X-SHA256']))
+                self.send_response(201 if ok else 403)
+                self.end_headers()
+                self.wfile.write(json.dumps({'size': len(body)}).encode())
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.HTTPServer(('127.0.0.1', 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        data = self.app.config['DATA_FOLDER']
+        env = {**os.environ, 'ASMS_DATA': data, 'ASMS_BACKUP_URL': f'http://127.0.0.1:{server.server_port}'}
+        with tempfile.TemporaryDirectory() as folder:
+            for token, code in [('secret', 0), ('wrong', 1)]:
+                with open(os.path.join(data, 'backup-token'), 'w') as f:
+                    f.write(token)
+                done = subprocess.run([sys.executable, os.path.join(WEB, 'manage.py'), 'backup', folder],
+                                      env=env, capture_output=True, text=True)
+                self.assertEqual(done.returncode, code, done.stderr)
+            self.assertIn('off-server copy failed', done.stderr)
+        (path, body, sha256), = received
+        self.assertRegex(path, r'^/asms-\d{8}-\d{6}\.db\.gz$')
+        self.assertEqual(hashlib.sha256(body).hexdigest(), sha256)
+        self.assertTrue(gzip.decompress(body).startswith(b'SQLite format 3'))
 
     def test_only_owners_delete_incidents(self):
         self.report()

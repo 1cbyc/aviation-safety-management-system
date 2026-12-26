@@ -39,7 +39,9 @@ asks for the smtp login, sends a test, and saves the login in the `ASMS_DATA` fo
 ```bash
 python web/manage.py backup /path/to/folder
 ```
-saves a checked copy while the app is running and keeps the last 14. run it daily, and keep a copy off the server too.
+saves a checked copy while the app is running and keeps the last 14. run it daily.
+
+with `ASMS_BACKUP_URL` set, each backup is also sent off the server to the cloudflare worker in `backup-worker/`, which stores it in a private r2 bucket and keeps 14 days. the server needs the upload token in `$ASMS_DATA/backup-token`; the worker only has its sha-256 hash. the worker can't read or delete backups, so download one from the cloudflare dashboard (r2, `asms-backups`) to restore it.
 
 to restore: stop the app, then
 ```bash

@@ -10,12 +10,15 @@ Commands run on the server. Set ASMS_DATA and ASMS_URL as the running app has th
 """
 import getpass
 import gzip
+import hashlib
+import json
 import os
 import shutil
 import smtplib
 import sqlite3
 import sys
 import time
+import urllib.request
 from contextlib import closing
 
 from run import app
@@ -48,6 +51,25 @@ def back_up(folder):
     for old in saved[:-BACKUPS_KEPT]:
         os.remove(os.path.join(folder, old))
     return target
+
+
+def upload(path):
+    """Sends a backup off the server, to the Worker in backup-worker/."""
+    with open(os.path.join(app.config['DATA_FOLDER'], 'backup-token')) as f:
+        token = f.read().strip()
+    with open(path, 'rb') as f:
+        content = f.read()
+    request = urllib.request.Request(
+        f"{os.environ['ASMS_BACKUP_URL'].rstrip('/')}/{os.path.basename(path)}", data=content, method='PUT',
+        headers={'Authorization': f'Bearer {token}', 'X-SHA256': hashlib.sha256(content).hexdigest(),
+                 'Content-Type': 'application/gzip', 'User-Agent': 'asms-backup'})
+    try:
+        with urllib.request.urlopen(request, timeout=120) as response:
+            size = json.load(response)['size']
+    except OSError as e:
+        sys.exit(f'Saved here, but the off-server copy failed: {e}')
+    if size != len(content):
+        sys.exit(f'The off-server copy is {size} bytes, not {len(content)}.')
 
 
 def set_up_email():
@@ -97,7 +119,11 @@ def main():
         sys.exit(__doc__.strip())
     command, value = sys.argv[1], sys.argv[2].strip()
     if command == 'backup':
-        print(back_up(value))
+        path = back_up(value)
+        print(path)
+        if os.environ.get('ASMS_BACKUP_URL'):
+            upload(path)
+            print('Copied off the server')
         return
     with app.app_context():
         if command == 'invite':
