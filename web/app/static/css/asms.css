@@ -129,6 +129,7 @@ thead th, thead td { border-bottom: 2px solid var(--ink); font-size: .8125rem; f
 .actions { margin-top: 2rem; }
 .actions + .note, form + .note { margin-top: 1rem; }
 input[type=email], input[type=password], input[type=text] { display: block; width: 100%; padding: .75rem .875rem; border: 2px solid var(--ink); border-radius: 3px; background: #fff; color: var(--ink); font: inherit; }
+input[hidden] { display: none; }
 input[readonly] { background: #f3f5f6; }
 input + label { margin-top: 1.25rem; }
 input + .note { margin-top: .5rem; }
