@@ -27,6 +27,14 @@ each organisation has a reporting link on its Incidents page. staff use it to re
 
 signed-in members score the risk with the example matrix in ICAO Doc 9859 (4th edition, section 2.5), add corrective actions with a person and due date, and close the incident once the actions are done and the risk is not intolerable. every change is kept in the incident's history.
 
+## email alerts
+the safety team is emailed about new incidents, and once a day while actions are overdue. each person can turn this off on the Team page. it works with amazon ses, or any smtp service with starttls.
+
+```bash
+python web/manage.py email
+```
+asks for the smtp login, sends a test, and saves the login in the `ASMS_DATA` folder. nothing is emailed until this is done. then run `manage.py send` every minute and `manage.py remind` once a day.
+
 ## backups
 ```bash
 python web/manage.py backup /path/to/folder

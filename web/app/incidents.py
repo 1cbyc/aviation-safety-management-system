@@ -9,7 +9,7 @@ from src.analysis import analyse
 from src.data_preprocessing import prepare_reports
 
 from . import incident_store as store
-from . import risk
+from . import mail, risk
 from .auth import owner_only, signed_in
 from .store import get_members
 
@@ -85,6 +85,7 @@ def report(token):
         return render_template('report.html', form=request.form,
                                error='Too many reports have come in this hour. Try again later, '
                                      'or contact your safety team directly.', **page), 429
+    mail.tell_about_incident(organisation['id'], number, field('type', 80), field('location', 120))
     return render_template('reported.html', organisation=organisation, number=number, token=token)
 
 

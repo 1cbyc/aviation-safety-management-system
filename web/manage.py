@@ -4,17 +4,22 @@ Commands run on the server. Set ASMS_DATA and ASMS_URL as the running app has th
     python web/manage.py invite "Organisation name"   a sign-up link for a new organisation's owner
     python web/manage.py reset someone@example.com    a link to choose a new password
     python web/manage.py backup /path/to/folder       save a copy of the database, keeping the last 14
+    python web/manage.py email                        set up email alerts and send a test
+    python web/manage.py send                         send queued emails. run every minute
+    python web/manage.py remind                       queue reminders about overdue actions. run daily
 """
+import getpass
 import gzip
 import os
 import shutil
+import smtplib
 import sqlite3
 import sys
 import time
 from contextlib import closing
 
 from run import app
-from app import store
+from app import mail, store
 
 BACKUPS_KEPT = 14
 
@@ -45,7 +50,49 @@ def back_up(folder):
     return target
 
 
+def set_up_email():
+    """Asks for the mail login, and saves it only once a test email has gone out."""
+    def ask(question, default):
+        return input(f'{question} [{default}]: ').strip() or default
+
+    settings = {
+        'host': ask('Mail server', 'email-smtp.eu-west-2.amazonaws.com'),
+        'port': int(ask('Port', '587')),
+        'sender': ask('Send from', 'asms@nsisong.com'),
+        'username': input('SMTP username: ').strip(),
+        'password': getpass.getpass('SMTP password (hidden as you type): ').strip(),
+    }
+    address = input('Send a test to: ').strip()
+    try:
+        server = mail.connect(settings)
+        try:
+            mail.send_one(server, settings, address, 'ASMS email alerts work',
+                          f"This is a test from {app.config['SITE_URL']}.")
+        finally:
+            server.close()
+    except (OSError, smtplib.SMTPException) as e:
+        sys.exit(f'The test failed, so nothing was saved: {e}')
+    mail.save_settings(settings)
+    print('Test sent. Email alerts are on.')
+
+
 def main():
+    if sys.argv[1:] in (['email'], ['send'], ['remind']):
+        with app.app_context():
+            if sys.argv[1] == 'email':
+                set_up_email()
+            elif sys.argv[1] == 'remind':
+                print(f'Queued {mail.remind_about_actions()}')
+            else:
+                try:
+                    sent, problems = mail.send_queued()
+                except (OSError, smtplib.SMTPException) as e:
+                    sys.exit(f'Could not send, will try again: {e}')
+                if sent:
+                    print(f'Sent {sent}')
+                if problems:
+                    sys.exit('Refused: ' + '; '.join(problems))
+        return
     if len(sys.argv) != 3 or sys.argv[1] not in ('invite', 'reset', 'backup') or not sys.argv[2].strip():
         sys.exit(__doc__.strip())
     command, value = sys.argv[1], sys.argv[2].strip()

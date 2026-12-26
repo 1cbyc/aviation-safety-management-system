@@ -6,7 +6,7 @@ from flask import (Blueprint, abort, current_app, flash, g, redirect, render_tem
                    url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from . import store
+from . import mail, store
 
 auth = Blueprint('auth', __name__)
 
@@ -138,10 +138,25 @@ def password():
     return redirect(url_for('main.home'))
 
 
+def team_page(**extra):
+    return render_template('team.html', members=store.get_members(g.user['organisation_id']),
+                           email_ready=mail.get_settings() is not None, alerts=mail.wants_alerts(g.user['id']),
+                           **extra)
+
+
 @auth.route('/team', methods=['GET'])
 @signed_in
 def team():
-    return render_template('team.html', members=store.get_members(g.user['organisation_id']))
+    return team_page()
+
+
+@auth.route('/team/alerts', methods=['POST'])
+@signed_in
+def alerts():
+    on = request.form.get('on') == '1'
+    mail.set_alerts(g.user['id'], on)
+    flash('Email alerts are on.' if on else 'Email alerts are off.')
+    return redirect(url_for('auth.team'))
 
 
 @auth.route('/team/invite', methods=['POST'])
@@ -149,7 +164,7 @@ def team():
 def invite():
     token = store.create_link(g.user['organisation_id'])
     link = current_app.config['SITE_URL'] + url_for('auth.join', token=token)
-    return render_template('team.html', members=store.get_members(g.user['organisation_id']), link=link)
+    return team_page(link=link)
 
 
 @auth.route('/team/<int:user_id>/remove', methods=['POST'])

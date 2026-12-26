@@ -3,15 +3,17 @@ import gzip
 import io
 import os
 import re
+import smtplib
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 WEB = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 sys.path.insert(0, WEB)
 
-from app import create_app, incident_store, risk, store
+from app import create_app, incident_store, mail, risk, store
 
 
 class WebTest(unittest.TestCase):
@@ -376,6 +378,81 @@ class WebTest(unittest.TestCase):
             client = create_app(restored).test_client()
             self.assertEqual(self.post(client, '/login', email='owner@lagos.example', password='correct horse').location, '/incidents')
             self.assertIn(b'Kept safe', client.get('/incidents').data)
+
+
+    def turn_on_email(self):
+        with self.app.app_context():
+            mail.save_settings({'host': 'mail.example', 'port': 587, 'sender': 'asms@example.com',
+                                'username': 'u', 'password': 'p'})
+
+    def send(self, refuse=(), code=451):
+        """Sends queued emails to a stand-in server. Returns what it accepted, and the problems."""
+        accepted = []
+
+        def send_message(message):
+            if message['To'] in refuse:
+                raise smtplib.SMTPRecipientsRefused({message['To']: (code, b'refused')})
+            accepted.append(message)
+        server = mock.Mock(send_message=send_message)
+        with self.app.app_context(), mock.patch.object(mail, 'connect', return_value=server):
+            return accepted, mail.send_queued()[1]
+
+    def test_nothing_is_queued_until_email_is_set_up(self):
+        self.report()
+        self.assertNotIn(b'Email alerts', self.client.get('/team').data)
+        self.turn_on_email()
+        self.assertEqual(self.send(), ([], []))
+        self.assertIn(b'Turn off my alerts', self.client.get('/team').data)
+
+    def test_the_safety_team_is_emailed_about_new_incidents(self):
+        self.turn_on_email()
+        page = self.post(self.client, '/team/invite').get_data(as_text=True)
+        colleague = self.member(re.search(r'/join/[\w-]+', page)[0], 'crew@lagos.example')
+        self.member(self.link('Abuja Air'), 'owner@abuja.example')
+        self.report(type='Bird\r\nBcc: x@bad.example', description='Private details', reporter='Ada')
+        sent, _ = self.send()
+        self.assertEqual({m['To'] for m in sent}, {'owner@lagos.example', 'crew@lagos.example'})
+        self.assertIn('/incidents/1', sent[0].get_content())
+        self.assertIsNone(sent[0]['Bcc'])
+        for private in ('Private details', 'Ada'):
+            self.assertNotIn(private, sent[0].as_string())
+        self.assertEqual(self.send(), ([], []))  # only once
+        self.post(colleague, '/team/alerts', on='0')
+        self.report()
+        self.assertEqual([m['To'] for m in self.send()[0]], ['owner@lagos.example'])
+        self.post(colleague, '/team/alerts', on='1')
+        self.report()
+        self.assertEqual(len(self.send()[0]), 2)
+
+    def test_a_refused_email_is_kept_and_does_not_block_others(self):
+        self.turn_on_email()
+        page = self.post(self.client, '/team/invite').get_data(as_text=True)
+        self.member(re.search(r'/join/[\w-]+', page)[0], 'crew@lagos.example')
+        self.report()
+        sent, problems = self.send(refuse=['owner@lagos.example'])
+        self.assertEqual(([m['To'] for m in sent], len(problems)), (['crew@lagos.example'], 1))
+        self.assertEqual([m['To'] for m in self.send()[0]], ['owner@lagos.example'])
+        self.report()
+        self.send(refuse=['owner@lagos.example'], code=554)  # refused for good
+        self.assertEqual(self.send(), ([], []))
+
+    def test_overdue_actions_are_listed_in_one_reminder(self):
+        self.turn_on_email()
+        self.report()
+        for task, due in [('Late one', '2024-01-01'), ('Late two', '2024-01-02'), ('Not late', '2999-01-01')]:
+            self.post(self.client, '/incidents/1/actions', task=task, owner='Ada', due=due)
+        self.send()
+        with self.app.app_context():
+            self.assertEqual(mail.remind_about_actions(), 1)
+        (message,), _ = self.send()
+        self.assertEqual(message['Subject'], '2 overdue actions')
+        self.assertIn('Late one', message.get_content())
+        self.assertNotIn('Not late', message.get_content())
+
+    def test_the_mail_login_is_private(self):
+        self.turn_on_email()
+        with self.app.app_context():
+            self.assertEqual(os.stat(mail.settings_path()).st_mode & 0o077, 0)
 
 
 if __name__ == '__main__':

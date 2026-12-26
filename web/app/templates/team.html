@@ -18,6 +18,13 @@
         </tbody>
     </table>
 </section>
+{% if email_ready %}
+<section class="narrow">
+    <h2>Email alerts</h2>
+    <p class="note">{% if alerts %}You get an email when an incident is reported, and a daily reminder while actions are overdue.{% else %}Your alerts are off. You won't be emailed about new incidents or overdue actions.{% endif %}</p>
+    <form action="{{ url_for('auth.alerts') }}" method="post">{{ csrf() }}<input type="hidden" name="on" value="{{ 0 if alerts else 1 }}"><button type="submit">{{ 'Turn off my alerts' if alerts else 'Turn on my alerts' }}</button></form>
+</section>
+{% endif %}
 {% if g.user.is_owner %}
 <section class="narrow">
     <h2>Invite someone</h2>
