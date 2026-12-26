@@ -33,6 +33,7 @@
 {% if g.user %}
 <footer>
     <p>{{ g.user.email }}, {{ g.user.organisation }}</p>
+    <a href="{{ url_for('auth.password') }}">Change password</a>
     <form action="{{ url_for('auth.logout') }}" method="post">{{ csrf() }}<button class="plain-button">Sign out</button></form>
 </footer>
 {% endif %}

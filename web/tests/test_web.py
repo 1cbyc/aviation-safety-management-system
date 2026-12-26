@@ -206,6 +206,21 @@ class WebTest(unittest.TestCase):
         self.assertIn(b'owner@lagos.example', fresh.get('/').data)
         self.assertNotIn(b'owner@lagos.example', self.client.get('/').data)
 
+    def test_changing_a_password(self):
+        other = self.app.test_client()
+        self.post(other, '/login', email='owner@lagos.example', password='correct horse')
+        with self.app.app_context():
+            reset = '/join/' + store.create_link(1, 1)
+        for current, new in [('wrong', 'a brand new one'), ('correct horse', 'short')]:
+            self.assertEqual(self.post(self.client, '/password', current=current, new=new).status_code, 400)
+        self.assertEqual(self.post(self.client, '/password', current='correct horse', new='a brand new one').location, '/')
+        self.assertIn(b'Password changed', self.client.get('/').data)
+        self.assertEqual(other.get('/team').location, '/login')
+        self.assertEqual(self.client.get(reset).status_code, 404)
+        self.assertEqual(self.post(other, '/login', email='owner@lagos.example', password='correct horse').status_code, 400)
+        self.assertEqual(self.post(other, '/login', email='owner@lagos.example', password='a brand new one').location, '/')
+        self.assertEqual(self.app.test_client().get('/password').location, '/login')
+
     def test_forms_without_the_token_are_refused(self):
         for url in ('/', '/login', '/logout', '/team/invite', '/team/2/remove'):
             self.assertEqual(self.client.post(url).status_code, 400, url)

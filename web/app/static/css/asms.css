@@ -143,7 +143,8 @@ input + .note { margin-top: .5rem; }
 .again summary { padding: .875rem 0; cursor: pointer; }
 .again details form { max-width: 26rem; margin-top: .5rem; }
 .danger { background: var(--stop); }
-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 2rem; max-width: 72rem; margin: 0 auto; padding: 1.25rem clamp(1rem, 4vw, 2.5rem) 2rem; border-top: 1px solid var(--rule); font-size: .875rem; overflow-wrap: anywhere; }
+footer p { flex: 1 1 14rem; }
+footer { display: flex; flex-wrap: wrap; gap: .5rem 2rem; max-width: 72rem; margin: 0 auto; padding: 1.25rem clamp(1rem, 4vw, 2.5rem) 2rem; border-top: 1px solid var(--rule); font-size: .875rem; overflow-wrap: anywhere; }
 @media (max-width: 34rem) {
     .plain-button { width: auto; }
     .saved .uploaded { display: none; }

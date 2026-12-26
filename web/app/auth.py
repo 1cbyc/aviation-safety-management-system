@@ -116,6 +116,28 @@ def join(token):
     return redirect(url_for('main.home'))
 
 
+@auth.route('/password', methods=['GET', 'POST'])
+@signed_in
+def password():
+    if request.method == 'GET':
+        return render_template('password.html')
+
+    email, new = g.user['email'], request.form.get('new', '')
+    if store.too_many_failures(email):
+        return render_template('password.html', error='Too many failed attempts. Try again in 15 minutes.'), 429
+    if not check_password_hash(g.user['password_hash'], request.form.get('current', '')):
+        store.add_failure(email)
+        return render_template('password.html', error="Your current password isn't right."), 400
+    if len(new) < MIN_PASSWORD:
+        return render_template('password.html',
+                               error=f'Use a new password of at least {MIN_PASSWORD} characters.'), 400
+    store.set_password(g.user['id'], new)
+    store.clear_failures(email)
+    sign_in(g.user['id'])
+    flash('Password changed. Any other browsers have been signed out.')
+    return redirect(url_for('main.home'))
+
+
 @auth.route('/team', methods=['GET'])
 @signed_in
 def team():

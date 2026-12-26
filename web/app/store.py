@@ -115,6 +115,14 @@ def remove_member(organisation_id, user_id):
                             (user_id, organisation_id)).rowcount
 
 
+def set_password(user_id, password):
+    """Changes a password, and cancels any unused links that could change it again."""
+    password_hash = generate_password_hash(password)
+    with transaction() as db:
+        db.execute('UPDATE users SET password_hash = ? WHERE id = ?', (password_hash, user_id))
+        db.execute('DELETE FROM links WHERE user_id = ?', (user_id,))
+
+
 # failed sign-ins
 
 def too_many_failures(email):
